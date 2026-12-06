@@ -319,8 +319,8 @@ export const linesToPayload = (lines, { bucket = false, planned = false } = {}) 
       if (l.hsnCode) out.hsnCode = String(l.hsnCode).slice(0, 10);
       if (l.taxPercent !== '' && l.taxPercent !== null && l.taxPercent !== undefined) out.taxPercent = num(l.taxPercent);
       if (bucket) {
-        // 'auto': the server returns damaged units first when the store has them
-        out.fromBucket = l.fromBucket === 'sellable' || l.fromBucket === 'damaged' ? l.fromBucket : 'auto';
+        // the user picks good or damaged stock on each line (good by default)
+        out.fromBucket = l.fromBucket === 'damaged' ? 'damaged' : 'sellable';
         out.reason = l.reason || '';
       }
       if (planned) {

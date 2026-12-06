@@ -151,7 +151,7 @@ export default function StockValuation() {
         header: 'Margin %',
         type: 'number',
         hideBelow: 'xl',
-        render: (r) => <span className="text-xs font-normal text-ink-subtle">{marginPercent(r.potentialMargin, r.saleValue).toFixed(1)}%</span>,
+        render: (r) => <span className="text-xs font-normal text-ink-subtle">{marginPercent(r.potentialMargin, r.saleValueExGst ?? r.saleValue).toFixed(1)}%</span>,
       },
     ];
   }, [groupBy]);
@@ -176,7 +176,7 @@ export default function StockValuation() {
         <StatCard
           label="Potential margin"
           value={formatCurrency(t.potentialMargin)}
-          chip={`${marginPercent(t.potentialMargin, t.saleValue).toFixed(1)}% of selling value`}
+          chip={`${marginPercent(t.potentialMargin, t.saleValueExGst ?? t.saleValue).toFixed(1)}% of selling value before GST`}
           icon={BadgePercent}
           tone="success"
         />

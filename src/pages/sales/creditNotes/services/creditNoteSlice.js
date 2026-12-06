@@ -131,6 +131,7 @@ const creditNoteSlice = createSlice({
         state.loading = false;
         state.creditNotes = action.payload.data || [];
         state.meta = action.payload.meta || initialState.meta;
+        state.summary = action.payload.summary || [];
       })
       .addCase(getCreditNotes.rejected, (state, action) => {
         state.loading = false;

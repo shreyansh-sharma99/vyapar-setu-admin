@@ -92,17 +92,7 @@ export const getSupplierOptionsApi = async (params = { limit: 100, isActive: tru
   return response.data;
 };
 
-/** Categories for filter dropdowns */
-export const getCategoryOptionsApi = async (params = { limit: 100 }) => {
-  const response = await apiClient.get('/categories', { params });
-  return response.data;
-};
-
-/** Brands for filter dropdowns */
-export const getBrandOptionsApi = async (params = { limit: 100 }) => {
-  const response = await apiClient.get('/brands', { params });
-  return response.data;
-};
+// Category / brand filter options: useCatalogOptions() in @/utility/catalogOptions
 
 /**
  * Batches (cost layers) of a product, in the order they are sold.

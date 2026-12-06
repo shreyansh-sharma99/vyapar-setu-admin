@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -30,8 +30,7 @@ import {
   StatCard,
 } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import { getCategoriesApi } from '../categories/services/categoryService';
-import { getBrandsApi } from '../brands/services/brandService';
+import { useCatalogOptions } from '@/utility/catalogOptions';
 import {
   exportProductsApi,
   downloadProductImportTemplateApi,
@@ -59,7 +58,7 @@ export default function ProductImportExport() {
 
   // export
   const [exportFilters, setExportFilters] = useState({ status: '', categoryId: '', brandId: '' });
-  const [options, setOptions] = useState({ categories: [], brands: [] });
+  const options = useCatalogOptions(); // category / brand filters for the export
   const [exporting, setExporting] = useState(false);
   const { rates: gstRates } = useGstRates();
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
@@ -75,20 +74,6 @@ export default function ProductImportExport() {
   const [importError, setImportError] = useState(null);
   const [errorsOnly, setErrorsOnly] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.allSettled([getCategoriesApi({ page: 1, limit: 100 }), getBrandsApi({ page: 1, limit: 100 })]).then(([c, b]) => {
-      if (cancelled) return;
-      setOptions({
-        categories: c.status === 'fulfilled' ? c.value?.data || [] : [],
-        brands: b.status === 'fulfilled' ? b.value?.data || [] : [],
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const resetImportState = () => {
     setCheck(null);

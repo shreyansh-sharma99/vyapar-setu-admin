@@ -27,7 +27,7 @@ function DocumentLayout({ header, summary, mobileBar, children, className }) {
         {summary && <aside className="flex flex-col gap-4 lg:sticky lg:top-20">{summary}</aside>}
       </div>
       {mobileBar && (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-surface/95 px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(30,27,75,0.25)] backdrop-blur lg:hidden print:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-surface/95 px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(31,29,26,0.25)] backdrop-blur lg:hidden print:hidden">
           <div className="min-w-0 flex-1">
             <div className="text-xs text-ink-muted">{mobileBar.label ?? 'Total'}</div>
             <div className="truncate text-lg font-extrabold tabular-nums text-ink">{mobileBar.value}</div>
@@ -53,7 +53,7 @@ const OnDark = createContext(false);
 function TotalsPanel({ title, total, totalLabel = 'Total', note, footer, className, children }) {
   return (
     <OnDark.Provider value>
-      <section className={cn('flex flex-col gap-3 rounded-card bg-nav p-5 text-sm text-nav-ink shadow-[0_20px_40px_-24px_rgba(30,27,75,0.7)]', className)}>
+      <section className={cn('flex flex-col gap-3 rounded-card bg-nav p-5 text-sm text-nav-ink shadow-[0_20px_40px_-24px_rgba(31,29,26,0.7)]', className)}>
         {title && <h2 className="m-0 !text-[15px] !font-extrabold text-white">{title}</h2>}
         <div className="flex flex-col gap-2.5">{children}</div>
         {total !== undefined && (

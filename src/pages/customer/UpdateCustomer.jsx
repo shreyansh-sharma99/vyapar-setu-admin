@@ -193,12 +193,12 @@ export default function UpdateCustomer() {
               />
             </Field>
 
-            <Field label="Last Name" required error={errors.lastName?.message}>
+            <Field label="Last Name" error={errors.lastName?.message}>
               <Input
                 id="lastName"
                 type="text"
-                placeholder="Enter last name"
-                {...register('lastName', { required: 'Last name is required' })}
+                placeholder="Enter last name (optional)"
+                {...register('lastName')}
               />
             </Field>
 

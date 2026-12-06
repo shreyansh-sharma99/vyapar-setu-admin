@@ -26,9 +26,10 @@ export const getProducts = createAsyncThunk(
 
 export const getProductById = createAsyncThunk(
   'product/getProductById',
-  async (productId, { rejectWithValue }) => {
+  // productId, or { id, include } (include: 'taxRates')
+  async (arg, { rejectWithValue }) => {
     try {
-      const data = await getProductByIdApi(productId);
+      const data = typeof arg === 'object' && arg ? await getProductByIdApi(arg.id, arg.include) : await getProductByIdApi(arg);
       return data;
     } catch (error) {
       return rejectWithValue(

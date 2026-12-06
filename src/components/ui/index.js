@@ -27,4 +27,5 @@ export { useShortcuts } from './useShortcuts';
 export { LINE_TH, LINE_TD, LINE_TF, CELL_INPUT } from './styles';
 export { DataTable } from './DataTable';
 export { Pagination } from './Pagination';
+export { SummaryStrip } from './SummaryStrip';
 export { MultiSelect, TagInput } from './MultiSelect';

@@ -22,7 +22,7 @@ import {
   Spinner,
 } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import { generateBarcodesApi, getProductByIdApi, lookupProductsApi } from './services/productService';
+import { generateBarcodesApi, lookupProductsApi } from './services/productService';
 import { getStockInPricingApi } from '@/pages/purchase/components/stockInPricing';
 import AsyncSearchSelect from './components/AsyncSearchSelect';
 import BarcodeSvg from './components/BarcodeSvg';
@@ -267,13 +267,15 @@ export default function BarcodeLabels() {
   useEffect(() => {
     if (!Array.isArray(preselectIds) || !preselectIds.length) return undefined;
     let cancelled = false;
-    Promise.allSettled(preselectIds.slice(0, 200).map((pid) => getProductByIdApi(pid)))
-      .then((results) => {
+    // one call for all of them (GET /lookups/products?ids=…), not one per product
+    const ids = preselectIds.slice(0, 200);
+    lookupProductsApi('', ids.length, { ids: ids.join(',') })
+      .catch(() => ({ data: [] }))
+      .then((res) => {
         if (cancelled) return;
-        const loaded = results
-          .filter((r) => r.status === 'fulfilled')
-          .map((r) => (Array.isArray(r.value?.data) ? r.value.data[0] : r.value?.data))
-          .filter(Boolean);
+        // keep the order they were picked in
+        const byId = new Map((res?.data || []).map((p) => [String(p._id), p]));
+        const loaded = ids.map((pid) => byId.get(String(pid))).filter(Boolean);
         setItems((prev) => {
           const have = new Set(prev.map((i) => i.product._id));
           return [...prev, ...loaded.filter((p) => !have.has(p._id)).map((p) => ({ product: p, qty: 1, batchId: '', batches: [], gstRate: 0 }))];

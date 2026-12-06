@@ -6,6 +6,13 @@ import { formatDate } from '@/utility/dateTiming';
 import { getAgeing } from './services/reportSlice';
 import { StatRow } from './components/ReportBits';
 
+/** Age buckets of the Accounts Ageing report (days past the due date). */
+const BUCKETS = [
+  { key: 'current', label: 'Current' },
+  { key: '1-30', label: '1–30 days' }, { key: '31-60', label: '31–60 days' },
+  { key: '61-90', label: '61–90 days' }, { key: '90+', label: '90+ days' },
+];
+
 export default function AgeingReport() {
   const dispatch = useDispatch();
 
@@ -27,28 +34,8 @@ export default function AgeingReport() {
   const grandTotal = ageing?.grandTotal || 0;
   const asOf = ageing?.asOf;
 
-  const uniqueBucketKeys = useMemo(() => {
-    const bucketSet = new Set();
-    const standardOrder = ['1-30', '31-60', '61-90', '90+', '120+'];
-
-    rows.forEach((row) => {
-      (row.buckets || []).forEach((b) => {
-        if (b.bucket) bucketSet.add(b.bucket);
-      });
-    });
-
-    const found = Array.from(bucketSet);
-    found.sort((a, b) => {
-      const idxA = standardOrder.indexOf(a);
-      const idxB = standardOrder.indexOf(b);
-      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-      if (idxA !== -1) return -1;
-      if (idxB !== -1) return 1;
-      return a.localeCompare(b);
-    });
-
-    return found.length > 0 ? found : ['1-30', '31-60', '61-90', '90+'];
-  }, [rows]);
+  // Fixed columns in age order (the server's buckets), so they never move or vanish with the data
+  const uniqueBucketKeys = BUCKETS.map((b) => b.key);
 
   const stats = useMemo(() => {
     return [
@@ -98,7 +85,7 @@ export default function AgeingReport() {
 
     uniqueBucketKeys.forEach((bKey) => {
       list.push({
-        header: `${bKey} Days`,
+        header: BUCKETS.find((b) => b.key === bKey)?.label || bKey,
         key: `bucket_${bKey}`,
         type: 'money',
         sortable: true,

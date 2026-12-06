@@ -26,6 +26,7 @@ function Layout({ setDarkMode }) {
         sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}
         sidebarCollapsed={sidebarCollapsed}
+        setSidebarCollapsed={setSidebarCollapsed}
       />
 
       <div className="relative flex flex-1 flex-col overflow-y-auto overflow-x-hidden min-w-0">
@@ -37,14 +38,14 @@ function Layout({ setDarkMode }) {
           setDarkMode={setDarkMode}
         />
 
-        <main className="flex-1 bg-page px-3 pb-4 pt-1 transition-colors duration-300 md:px-5 md:pb-6">
+        <main className="flex-1 bg-page px-3 pb-4 pt-3 transition-colors duration-300 md:px-5 md:pb-6">
           <BusinessStatusBanner />
           {access && !access.allowed ? <NoAccess homePath={access.homePath} /> : locked ? <BusinessLockedScreen detail={lock || {}} /> : <Outlet />}
         </main>
-        <footer className="px-3 pb-3 print:hidden md:px-5">
-          <div className="flex flex-col items-center justify-between gap-1 rounded-card bg-surface px-5 py-3 text-xs text-ink-muted shadow-card sm:flex-row">
+        <footer className="border-t border-line bg-surface print:hidden">
+          <div className="flex flex-col items-center justify-between gap-1 px-4 py-2.5 text-xs text-ink-muted sm:flex-row">
             <span>
-              © {new Date().getFullYear()} <b className="font-extrabold text-brand-ink">ecn</b><b className="font-extrabold text-highlight">biz</b> by Easy Connect. All rights reserved.
+              © {new Date().getFullYear()} <b className="font-bold text-ink">ecn</b><b className="font-extrabold text-highlight">biz</b> by Easy Connect. All rights reserved.
             </span>
             <span className="text-ink-subtle">Billing, stock and GST for your shop</span>
           </div>

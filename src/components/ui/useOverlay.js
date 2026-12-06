@@ -20,6 +20,9 @@ export function useOverlay(open, onClose, panelRef) {
     (panel?.querySelector('[data-autofocus]') ?? panel?.querySelector(FOCUSABLE) ?? panel)?.focus();
 
     const onKey = (e) => {
+      // Only the top-most dialog reacts (a form opened over a side panel closes alone)
+      const stack = document.querySelectorAll('[aria-modal="true"]');
+      if (panel && stack.length > 1 && stack[stack.length - 1] !== panel) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         closeRef.current?.();

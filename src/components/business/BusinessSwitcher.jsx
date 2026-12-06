@@ -36,7 +36,12 @@ function Row({ b }) {
  * login's businesses — pick one to switch — plus "Create new business" and "Manage".
  * Staff see the business name only.
  */
-export default function BusinessSwitcher() {
+/**
+ * `variant="sidebar"` puts it under the logo in the dark side menu (full width, name + phone);
+ * with `collapsed` it shows only the logo.
+ */
+export default function BusinessSwitcher({ variant = 'header', collapsed = false }) {
+  const inSidebar = variant === 'sidebar';
   const { user } = useSelector((s) => s.auth || {});
   const navigate = useNavigate();
   const owner = isOwner(user);
@@ -48,6 +53,24 @@ export default function BusinessSwitcher() {
 
   const name = user?.business?.name || user?.businessName || 'My business';
   const phone = user?.business?.phone || '';
+
+  const logo = user?.business?.logo
+    ? <img src={user.business.logo} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+    : <Avatar name={name} size="sm" />;
+
+  if (!owner && inSidebar) {
+    return (
+      <div className={cn('flex items-center gap-2.5 rounded-control bg-white/[0.06] p-1.5', collapsed && 'justify-center bg-transparent')} title={name}>
+        {logo}
+        {!collapsed && (
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-[13px] font-semibold text-white">{name}</span>
+            {phone && <span className="block truncate text-[11px] text-nav-ink">{phone}</span>}
+          </span>
+        )}
+      </div>
+    );
+  }
 
   if (!owner) {
     return name ? (
@@ -84,7 +107,7 @@ export default function BusinessSwitcher() {
   return (
     <>
       <DropdownMenu
-        align="end"
+        align={inSidebar ? 'start' : 'end'}
         className="w-[min(340px,calc(100vw-90px))]"
         header={(
           <span className="flex items-center justify-between gap-2">
@@ -93,7 +116,28 @@ export default function BusinessSwitcher() {
           </span>
         )}
         items={items}
-        trigger={(
+        trigger={inSidebar ? (
+          <Button
+            variant="ghost"
+            title={collapsed ? `${name} · switch business` : undefined}
+            aria-label={`Business: ${name}. Switch business`}
+            className={cn(
+              'h-auto w-full gap-2.5 rounded-control bg-white/[0.06] p-1.5 text-left hover:bg-white/[0.1]',
+              collapsed ? 'justify-center bg-transparent' : 'justify-start pr-2'
+            )}
+          >
+            {logo}
+            {!collapsed && (
+              <>
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate text-[13px] font-semibold text-white">{name}</span>
+                  <span className="block truncate text-[11px] font-normal text-nav-ink">{phone || 'Switch business'}</span>
+                </span>
+                <ChevronsUpDown className="size-4 shrink-0 text-nav-ink" aria-hidden="true" />
+              </>
+            )}
+          </Button>
+        ) : (
           <Button variant="secondary" className="h-auto max-w-[220px] gap-2 p-1 sm:pr-2" aria-label={`Business: ${name}. Switch business`}>
             {user?.business?.logo
               ? <img src={user.business.logo} alt="" className="size-8 shrink-0 rounded-full object-cover" />

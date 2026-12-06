@@ -5,9 +5,9 @@ import {
   Plus, Eye, Edit2, Check, Trash2, FileText, Download, CheckCircle2, ReceiptText
 } from 'lucide-react';
 import { encryptData } from '@/utility/crypto';
-import { formatDateWithTiming } from '@/utility/dateTiming';
+import { formatDocDate } from '@/utility/dateTiming';
 import {
-  Avatar, Badge, Button, ConfirmDialog, DataTable, Field, Input, Modal, PageHeader, Select, StatCard, ToastStack, labelForStatus,
+  Avatar, Badge, Button, ConfirmDialog, DataTable, Field, Input, Modal, PageHeader, StatCard, ToastStack, labelForStatus,
 } from '@/components/ui';
 import {
   getCreditNotes,
@@ -17,7 +17,7 @@ import {
   clearCreditNoteToast,
 } from './services/creditNoteSlice';
 import { downloadCreditNotePdfApi } from './services/creditNoteService';
-import { getSalesInvoices } from '../salesInvoices/services/salesInvoiceSlice';
+import InvoicePicker from '../components/InvoicePicker';
 
 // ─── Status Config ────────────────────────────────────────────────────────────
 const STATUS_CONFIG = {
@@ -29,7 +29,7 @@ const STATUS_CONFIG = {
 const rs = (v) => `₹${Number(v || 0).toFixed(2)}`;
 
 // ─── Apply Credit Note Modal ──────────────────────────────────────────────────
-function ApplyModal({ isOpen, onClose, onConfirm, creditNote, invoices }) {
+function ApplyModal({ isOpen, onClose, onConfirm, creditNote }) {
   const [salesInvoiceId, setSalesInvoiceId] = useState('');
   const [amount, setAmount] = useState(0);
 
@@ -67,14 +67,13 @@ function ApplyModal({ isOpen, onClose, onConfirm, creditNote, invoices }) {
         className="flex flex-col gap-4"
       >
         <Field label="Target sales invoice" required>
-          <Select
+          {/* search as you type (GET /sales-invoices/picker), not every bill up front */}
+          <InvoicePicker
+            purpose="credit"
             value={salesInvoiceId}
+            selected={typeof creditNote?.salesInvoiceId === 'object' ? creditNote.salesInvoiceId : null}
             onChange={(v) => setSalesInvoiceId(v)}
-            placeholder="Select Invoice..."
-            options={(invoices || []).map((inv) => ({
-              value: inv._id,
-              label: `${inv.invoiceNumber} - ${inv.customerSnapshot?.name || 'Walk-in'} (₹${inv.totalAmount?.toFixed(2)})`,
-            }))}
+            placeholder="Search invoice no., customer or phone"
           />
         </Field>
 
@@ -102,7 +101,6 @@ export default function CreditNoteList() {
   const location = useLocation();
 
   const { creditNotes, summary, loading, meta, toast: reduxToast } = useSelector((state) => state.creditNote);
-  const { invoices } = useSelector((state) => state.salesInvoice);
 
   const [toasts, setToasts] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -131,7 +129,6 @@ export default function CreditNoteList() {
 
   useEffect(() => {
     fetchCreditNotes();
-    dispatch(getSalesInvoices({ limit: 1000 }));
   }, [dispatch, currentPage, pageSize, selectedStatus]);
 
   useEffect(() => {
@@ -226,7 +223,7 @@ export default function CreditNoteList() {
   // ─── Table columns ───
   const columns = [
     { key: 'creditNoteNumber', header: 'Credit Note #', type: 'mono', sortable: true, mobile: 'title', cellClassName: 'font-semibold' },
-    { key: 'creditNoteDate', header: 'Date', sortable: true, render: (item) => formatDateWithTiming(item.creditNoteDate) },
+    { key: 'creditNoteDate', header: 'Date', sortable: true, render: (item) => formatDocDate(item.creditNoteDate, item.createdAt) },
     {
       key: 'customer',
       header: 'Customer',
@@ -378,7 +375,6 @@ export default function CreditNoteList() {
         onClose={() => setApplyModal({ isOpen: false, item: null })}
         onConfirm={handleApplyConfirm}
         creditNote={applyModal.item}
-        invoices={invoices}
       />
 
       {/* ── Toaster ── */}

@@ -43,3 +43,32 @@ export const runBarcodeCheck = async (code, productId) => {
     return { code: c, status: '', tone: '', text: '' };
   }
 };
+
+/** EAN-13 check digit for a 12-digit string. */
+const ean13CheckDigit = (twelve) => {
+  const sum = twelve.split('').reduce((s, d, i) => s + Number(d) * (i % 2 === 0 ? 1 : 3), 0);
+  return String((10 - (sum % 10)) % 10);
+};
+
+/** A random in-store EAN-13: starts with 2 (the GS1 range for use inside the shop). */
+const randomStoreEan13 = () => {
+  const digits = Array.from(crypto.getRandomValues(new Uint8Array(11)), (b) => b % 10).join('');
+  const twelve = `2${digits}`;
+  return twelve + ean13CheckDigit(twelve);
+};
+
+/**
+ * A new barcode for a stock-in line: an in-store EAN-13 the server says is free,
+ * not already typed on another line (`taken`). Returns the runBarcodeCheck result, or null.
+ */
+export const generateFreeBarcode = async (productId, taken = []) => {
+  const used = new Set(taken.map((c) => String(c || '').trim()).filter(Boolean));
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = randomStoreEan13();
+    if (used.has(code)) continue;
+    const res = await runBarcodeCheck(code, productId);
+    // '' = the check could not run; the server checks again on save
+    if (res.status === 'free' || res.status === '') return res;
+  }
+  return null;
+};

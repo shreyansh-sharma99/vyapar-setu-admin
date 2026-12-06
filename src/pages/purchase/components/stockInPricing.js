@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
 import apiClient from '@/utility/Http';
+import { can } from '@/utility/shopPermissions';
 import { num, round2, toInputDate } from './helpers';
 import { BLOCKING } from './barcodeCheck';
 
@@ -26,9 +28,15 @@ export const useStockInPricing = (productIds = []) => {
   const key = [...new Set(productIds.filter(Boolean).map(String))].sort().join(',');
   const [state, setState] = useState({ key: null, data: null });
 
+  // may this user change prices? (server rule: owner, or staff with catalog.update) —
+  // needed before any product is on the form, so no call is made just for this
+  const user = useSelector((s) => s.auth?.user);
+  const mayUpdatePrices = can(user, 'catalog', 'update');
+
   useEffect(() => {
     let cancelled = false;
-    getStockInPricingApi(key ? key.split(',') : [])
+    const request = key ? getStockInPricingApi(key.split(',')) : Promise.resolve({ data: { canUpdatePrices: null, prices: {} } });
+    request
       .then((res) => {
         if (!cancelled) setState({ key, data: res?.data || null });
       })
@@ -42,7 +50,7 @@ export const useStockInPricing = (productIds = []) => {
 
   const data = state.data;
   return {
-    canUpdatePrices: !!data?.canUpdatePrices,
+    canUpdatePrices: data?.canUpdatePrices ?? mayUpdatePrices,
     prices: data?.prices || {},
     ready: state.key !== null,
   };

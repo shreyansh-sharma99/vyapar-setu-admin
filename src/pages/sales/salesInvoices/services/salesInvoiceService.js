@@ -1,5 +1,17 @@
 import apiClient from '@/utility/Http';
 
+/** GET /sales-invoices/customer-dues?customerId → { count, due } (open bills of a customer) */
+export const getCustomerDuesApi = async (customerId) => {
+  const response = await apiClient.get('/sales-invoices/customer-dues', { params: { customerId } });
+  return response.data?.data || { count: 0, due: 0 };
+};
+
+/** GET /sales-invoices/picker?q&for=return|credit → small list for invoice pickers */
+export const getInvoicePickerApi = async (params) => {
+  const response = await apiClient.get('/sales-invoices/picker', { params });
+  return response.data?.data || [];
+};
+
 export const getSalesInvoicesApi = async (params) => {
   const response = await apiClient.get('/sales-invoices', { params });
   return response.data;

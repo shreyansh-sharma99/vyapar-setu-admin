@@ -7,7 +7,7 @@ import {
   Button, Checkbox, DocumentLayout, Field, FormGrid, Input, Label, LINE_TD, LINE_TH, LineItemsTable, LineRow,
   PartyCard, Section, Select, Spinner, Textarea, TotalsPanel, TotalsRow, TotalsToggle, useShortcuts,
 } from '@/components/ui';
-import { getSalesInvoices } from '../salesInvoices/services/salesInvoiceSlice';
+import InvoicePicker from '../components/InvoicePicker';
 import { getSalesInvoiceByIdApi } from '../salesInvoices/services/salesInvoiceService';
 import {
   createSalesReturn,
@@ -16,6 +16,9 @@ import {
   clearCurrentReturn,
   resetReturnStatus,
 } from './services/salesReturnSlice';
+
+/** Units still open on an invoice line (after approved returns + issued credit notes). */
+const leftOn = (invItem) => (invItem.remainingQty ?? invItem.qty);
 
 const inr = (n) => '₹ ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -69,7 +72,6 @@ export default function CreateSalesReturn() {
   const [presetLineIndex] = useState(() => (isEditMode ? -1 : location.state?.lineIndex ?? -1));
 
   const { currentReturn, loading: returnLoading, success, error } = useSelector((s) => s.salesReturn);
-  const { invoices } = useSelector((s) => s.salesInvoice);
 
   // ─── Local State ─────────────────────────────────────────────────────────────
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(presetInvoiceId);
@@ -90,8 +92,6 @@ export default function CreateSalesReturn() {
 
   // ─── Load Initial Dependencies ──────────────────────────────────────────────
   useEffect(() => {
-    // only invoices still inside the return window (Settings → Sales return days)
-    dispatch(getSalesInvoices({ limit: 1000, returnable: true }));
     dispatch(resetReturnStatus());
     if (isEditMode) {
       dispatch(getSalesReturnById(id));
@@ -165,7 +165,7 @@ export default function CreateSalesReturn() {
               taxPercent: retItem.taxPercent,
               returnReason: retItem.returnReason || '',
               condition: retItem.condition === 'damaged' ? 'damaged' : 'good',
-              maxQty: match ? match.qty : retItem.qty, // Fallback to returned qty if match not found
+              maxQty: match ? leftOn(match) : retItem.qty, // Fallback to returned qty if match not found
               included: true,
             };
           });
@@ -173,17 +173,17 @@ export default function CreateSalesReturn() {
         } else {
           // Creating mode: pre-fill items with qty 0 and included false
           const presetLine = invoice.lineItems?.[presetLineIndex];
-          const mapped = (invoice.lineItems || []).filter((invItem) => invItem.itemType !== 'service').map((invItem) => ({
+          const mapped = (invoice.lineItems || []).filter((invItem) => invItem.itemType !== 'service' && leftOn(invItem) > 0).map((invItem) => ({
             productId: invItem.productId?._id || invItem.productId || null,
             productName: invItem.productName,
             hsnCode: invItem.hsnCode,
-            qty: invItem === presetLine ? invItem.qty : 1, // Start with 1 returned item by default
+            qty: invItem === presetLine ? leftOn(invItem) : 1, // Start with 1 returned item by default
             rate: invItem.rate,
             discountPercent: invItem.discountPercent,
             taxPercent: invItem.taxPercent,
             returnReason: '',
             condition: 'good',
-            maxQty: invItem.qty,
+            maxQty: leftOn(invItem),
             included: invItem === presetLine,
           }));
           setLineItems(mapped);
@@ -288,22 +288,6 @@ export default function CreateSalesReturn() {
     }
   };
 
-  // Only settled invoices can have returns raised against them
-  const returnableInvoices = invoices.filter((inv) =>
-    ['unpaid', 'partially_paid', 'paid'].includes(inv.status)
-  );
-
-  if (presetInvoiceId && selectedInvoice && !returnableInvoices.some((inv) => inv._id === selectedInvoice._id)) {
-    returnableInvoices.push(selectedInvoice);
-  }
-
-  const invoiceOptions = [
-    { value: '', label: 'Select Sales Invoice...' },
-    ...returnableInvoices.map((inv) => ({
-      value: inv._id,
-      label: `${inv.invoiceNumber} - ${inv.customerSnapshot?.name || 'Walk-in'} (₹${inv.totalAmount?.toFixed(2)})`
-    })),
-  ];
 
   useShortcuts({
     'mod+s': () => !returnLoading && !busy && selectedInvoiceId && handleSave('draft'),
@@ -397,12 +381,13 @@ export default function CreateSalesReturn() {
               error={isSubmitted && !selectedInvoiceId ? 'Invoice selection is required' : undefined}
               hint={presetInvoiceId && selectedInvoice ? `Return against ${selectedInvoice.invoiceNumber}` : undefined}
             >
-              <Select
-                options={invoiceOptions}
+              {/* search as you type: unpaid / part-paid / paid bills inside the return window */}
+              <InvoicePicker
+                purpose="return"
                 value={selectedInvoiceId}
-                onChange={handleInvoiceChange}
+                selected={selectedInvoice}
+                onChange={(invoiceId) => handleInvoiceChange(invoiceId)}
                 disabled={isEditMode || !!presetInvoiceId} // Cannot change invoice in edit mode / when opened from an invoice
-                placeholder="Search/Select Invoice..."
                 invalid={isSubmitted && !selectedInvoiceId}
               />
             </Field>

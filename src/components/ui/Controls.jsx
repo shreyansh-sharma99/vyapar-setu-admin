@@ -52,8 +52,8 @@ const Checkbox = forwardRef(function Checkbox(
 });
 
 const SWITCH_SIZES = {
-  sm: { track: 'h-5 w-9', knob: 'size-4', on: 'translate-x-4' },
-  md: { track: 'h-6 w-11', knob: 'size-5', on: 'translate-x-5' },
+  sm: { track: 'h-[22px] w-10', knob: 'size-[18px]', on: 'translate-x-[18px]', icon: 'size-2.5' },
+  md: { track: 'h-[26px] w-12', knob: 'size-[22px]', on: 'translate-x-[22px]', icon: 'size-3' },
 };
 
 /**
@@ -79,13 +79,24 @@ function Switch({ checked, defaultChecked = false, onChange, label, size = 'md',
         disabled={disabled}
         onClick={toggle}
         className={cn(
-          'relative inline-flex shrink-0 cursor-pointer items-center rounded-chip p-0.5 transition-colors disabled:cursor-not-allowed',
+          // pill track, round knob that slides with a small spring; green with a tick when on
+          'group relative inline-flex shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 disabled:cursor-not-allowed',
+          'shadow-[inset_0_1px_2px_rgba(0,0,0,0.12)]',
           s.track,
-          on ? 'bg-brand' : 'bg-line-strong',
+          on ? 'bg-success hover:brightness-110' : 'bg-line-strong hover:bg-ink-subtle/60',
           FOCUS_RING
         )}
       >
-        <span className={cn('rounded-full bg-white shadow-sm transition-transform', s.knob, on && s.on)} />
+        <span
+          className={cn(
+            'grid place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.25),0_1px_1px_rgba(0,0,0,0.08)]',
+            'transition-transform duration-200 ease-[cubic-bezier(0.34,1.4,0.64,1)] group-active:scale-90',
+            s.knob,
+            on && s.on
+          )}
+        >
+          <Check className={cn('text-success transition-opacity duration-150', s.icon, on ? 'opacity-100' : 'opacity-0')} strokeWidth={3.5} aria-hidden="true" />
+        </span>
       </button>
       {label && (
         <span className="cursor-pointer text-sm font-medium text-ink-muted" onClick={toggle}>

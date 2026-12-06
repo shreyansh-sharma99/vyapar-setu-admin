@@ -18,6 +18,8 @@ const num = (v) => {
 };
 const round2 = (n) => Math.round((num(n) + Number.EPSILON) * 100) / 100;
 const floor2 = (n) => Math.floor((num(n) + Number.EPSILON) * 100) / 100;
+/** A pre-GST rate keeps 4 decimals, so a GST-inclusive price × qty comes back exact (3 × ₹499 = ₹1,497.00, not ₹1,497.01). */
+const round4 = (n) => Math.round((num(n) + Number.EPSILON) * 10000) / 10000;
 
 /** GET /lookups/pricing?productIds&date → { prices: { [id]: { sellingPrice, priceIncludesGst, offer, gstRate, cessRate, taxRateId, mrp, batches } } } */
 export const getSalesPricingApi = async (productIds = [], date) => {
@@ -78,7 +80,7 @@ export const resolveLinePrice = ({ masterPrice, priceIncludesGst = true, batchPr
       discountAmount = round2(toExcl(inclusive, perUnitOff) * q);
     }
   }
-  let rateExclGst = round2(toExcl(inclusive, listPrice));
+  let rateExclGst = round4(toExcl(inclusive, listPrice));
   const gross = rateExclGst * q;
   const discount = discountPercent > 0 ? (gross * discountPercent) / 100 : discountAmount;
   let finalUnitPrice = ((gross - discount) / q) * factor;
@@ -130,7 +132,7 @@ export const pricedLine = (line, info, product, { useBatches = true } = {}) => {
     gstRate: gst,
     qty: qty * factor,
   });
-  const rate = round2(r.rateExclGst * factor);
+  const rate = round4(r.rateExclGst * factor);
   // ₹-off / offer-price offers are an amount; shown here as the same % of this line.
   const discountPercent = r.discountPercent > 0 ? r.discountPercent : r.discountAmount > 0 && rate > 0 ? round2((r.discountAmount / (rate * qty)) * 100) : 0;
   return {
@@ -188,7 +190,9 @@ export const useDatedSalesLines = ({ lineItems, setLineItems, date, productCache
   useEffect(() => {
     let alive = true;
     const [idList, day] = key.split('|');
-    getSalesPricingApi(idList ? idList.split(',') : [], day || undefined)
+    // no product on the form yet: nothing to price, no call
+    const request = idList ? getSalesPricingApi(idList.split(','), day || undefined) : Promise.resolve({ data: { prices: {} } });
+    request
       .then((res) => {
         if (alive) setState({ key, data: res?.data || null });
       })

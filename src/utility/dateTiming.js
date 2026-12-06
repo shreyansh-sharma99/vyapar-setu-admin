@@ -1,3 +1,5 @@
+import dayjs from 'dayjs';
+
 // Format Date With Timing 
 export const formatDateWithTiming = (dateString) => {
     if (!dateString) return "—";
@@ -23,3 +25,13 @@ export const formatDate = (dateString) => {
         year: 'numeric',
     }).format(date);
 };
+
+/** A document's own date (saved without a time) with the time it was created: "21 Nov 2026, 5:32 pm". */
+export const formatDocDate = (date, createdAt) => {
+  if (!date) return '—';
+  const day = dayjs(date).format('DD MMM YYYY');
+  return createdAt ? `${day}, ${dayjs(createdAt).format('h:mm a')}` : day;
+};
+
+/** A bill field value for display: a date field (YYYY-MM-DD) shows as "21 Dec 2026". */
+export const formatFieldValue = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? dayjs(value).format('DD MMM YYYY') : value);

@@ -1,19 +1,20 @@
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import dayjs from 'dayjs';
 import {
-  Plus, Check, CreditCard, Ban, Mail, Copy, Trash2, Download, Eye, Edit2, Send, Printer,
-  FileText, Clock, CheckCircle2, XCircle
+  Plus, Check, CreditCard, Ban, Mail, Copy, Trash2, Download, Eye, Edit2, Send, Printer, FileText,
 } from 'lucide-react';
 import { encryptData } from '@/utility/crypto';
-import { formatDateWithTiming } from '@/utility/dateTiming';
+import { formatDocDate } from '@/utility/dateTiming';
 import DeleteModal from '@/components/modal/DeleteModal';
 import {
-  Avatar, Button, DataTable, Field, Input, Modal, PageHeader, Select, StatCard, Textarea, ToastStack,
+  Button, Card, DataTable, DateRangePicker, Field, Input, Modal, PageHeader, Segmented, Select, SummaryStrip, Textarea, ToastStack,
 } from '@/components/ui';
+import { InvoicesDayWise } from './components/InvoiceViews';
+import InvoiceQuickView from './components/InvoiceQuickView';
 import {
   getSalesInvoices,
-  getSalesInvoiceSummary,
   deleteSalesInvoice,
   confirmSalesInvoice,
   markSalesInvoicePaid,
@@ -27,6 +28,39 @@ import { downloadInvoiceLayoutPdf, printInvoiceLayout } from './invoiceLayoutPdf
 
 const inr = (n) => '₹ ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+// The "Voided" filter is stored as `void` on the server.
+const apiStatus = (s) => (s === 'voided' ? 'void' : s);
+
+// Invoice date filter: quick periods, or "custom" with the range picker.
+const PERIODS = [
+  { value: 'all', label: 'All dates' },
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'This week' },
+  { value: 'month', label: 'This month' },
+  { value: 'lastMonth', label: 'Last month' },
+  { value: 'fy', label: 'This financial year' },
+  { value: 'custom', label: 'Custom range…' },
+];
+// Views of the list; the choice is kept in the address (?view=day) so it can be bookmarked.
+const VIEWS = [
+  { value: 'register', label: 'Register' },
+  { value: 'day', label: 'Day-wise' },
+];
+
+const fyStart = (d) => (d.month() >= 3 ? d.year() : d.year() - 1);
+function periodRange(period, custom) {
+  const t = dayjs();
+  const r = {
+    today: [t, t],
+    week: [t.startOf('week'), t],
+    month: [t.startOf('month'), t],
+    lastMonth: [t.subtract(1, 'month').startOf('month'), t.subtract(1, 'month').endOf('month')],
+    fy: [dayjs(`${fyStart(t)}-04-01`), dayjs(`${fyStart(t) + 1}-03-31`)],
+    custom,
+  }[period];
+  return r?.[0] && r?.[1] ? { dateFrom: r[0].format('YYYY-MM-DD'), dateTo: r[1].format('YYYY-MM-DD') } : {};
+}
+
 export default function SalesInvoiceList() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -39,11 +73,19 @@ export default function SalesInvoiceList() {
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [period, setPeriod] = useState('all');
+  const [customRange, setCustomRange] = useState(null);
+  const dates = periodRange(period, customRange);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = VIEWS.some((v) => v.value === searchParams.get('view')) ? searchParams.get('view') : 'register';
+  const setView = (v) => setSearchParams(v === 'register' ? {} : { view: v }, { replace: true });
 
   // Modal states
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, invoiceId: null });
   const [paymentModal, setPaymentModal] = useState({ isOpen: false, invoice: null, amount: '', method: 'cash', reference: '', notes: '' });
   const [voidModal, setVoidModal] = useState({ isOpen: false, invoiceId: null, reason: '' });
+  // Quick view (wide screens): the invoice of the clicked row, in a side panel over the register
+  const [peekId, setPeekId] = useState(null);
 
   const showToast = (message, color = 'success') => {
     const id = Date.now();
@@ -55,16 +97,17 @@ export default function SalesInvoiceList() {
 
   useEffect(() => {
     fetchInvoices();
-    dispatch(getSalesInvoiceSummary());
-  }, [dispatch, currentPage, pageSize, selectedStatus]);
+  }, [dispatch, currentPage, pageSize, selectedStatus, dates.dateFrom, dates.dateTo]);
 
   const fetchInvoices = () => {
     const params = {
       page: currentPage,
       limit: pageSize,
+      ...dates,
+      withSummary: true, // the status cards' totals come in the same call
     };
     if (selectedStatus !== 'all') {
-      params.status = selectedStatus;
+      params.status = apiStatus(selectedStatus);
     }
     if (searchTerm.trim()) {
       params.search = searchTerm.trim();
@@ -84,7 +127,6 @@ export default function SalesInvoiceList() {
       showToast(reduxToast.message, reduxToast.color);
       dispatch(clearSalesInvoiceToast());
       fetchInvoices();
-      dispatch(getSalesInvoiceSummary());
     }
   }, [reduxToast, dispatch]);
 
@@ -96,6 +138,13 @@ export default function SalesInvoiceList() {
     const encryptedId = encodeURIComponent(encryptData(item._id));
     navigate(`/sales/invoices/view/${encryptedId}`);
   };
+
+  // Row click: quick view from 1024px, the full page on smaller screens
+  const handleRowClick = (item) => {
+    if (window.matchMedia('(min-width: 1024px)').matches) setPeekId(item._id);
+    else handleViewClick(item);
+  };
+  const peekRow = peekId ? (invoices || []).find((r) => r._id === peekId) : null;
 
   const handleEditClick = (item) => {
     if (item.status !== 'draft') {
@@ -206,7 +255,7 @@ export default function SalesInvoiceList() {
     }
   };
 
-  // Process summary metrics
+  // Process summary metrics (all dates; the server summary has no date filter)
   const getSummaryMetric = (statusId) => {
     const item = (summary || []).find(
       (s) => s._id === statusId || (statusId === 'voided' && s._id === 'void')
@@ -214,21 +263,47 @@ export default function SalesInvoiceList() {
     return {
       count: item?.count || 0,
       amount: item?.totalAmount || 0,
+      // still owed after payments and approved returns (older servers: total − paid)
+      due: Math.max(0, item?.balanceAmount ?? ((item?.totalAmount || 0) - (item?.paidAmount || 0))),
+      paid: item?.paidAmount || 0, // money actually received (a return is not money in)
     };
   };
 
   const draftMetrics = getSummaryMetric('draft');
   const unpaidMetrics = getSummaryMetric('unpaid');
+  const partMetrics = getSummaryMetric('partially_paid');
   const paidMetrics = getSummaryMetric('paid');
   const voidMetrics = getSummaryMetric('voided');
+  const allCount = (summary || []).reduce((n, s) => n + (s.count || 0), 0);
+  const allAmount = (summary || []).reduce((n, s) => n + (['void', 'cancelled'].includes(s._id) ? 0 : s.totalAmount || 0), 0);
 
   const changeStatus = (status) => {
     setSelectedStatus(status);
     setCurrentPage(1);
   };
-  const toggleStatus = (status) => changeStatus(selectedStatus === status ? 'all' : status);
-  const invoicesLabel = (n) => `${n} ${n === 1 ? 'invoice' : 'invoices'}`;
+  const changePeriod = (p) => {
+    setPeriod(p);
+    if (p !== 'custom') setCustomRange(null);
+    setCurrentPage(1);
+  };
   const customerName = (item) => item.customerSnapshot?.name || item.customerId?.firstName || 'Walk-in';
+  const customerPhone = (item) => item.customerSnapshot?.phone || item.customerId?.phone;
+  const dueLine = (item) => {
+    if (!(item.balanceAmount > 0) || !item.dueDate || !['unpaid', 'partially_paid'].includes(item.status)) return null;
+    const late = dayjs().startOf('day').diff(dayjs(item.dueDate).startOf('day'), 'day');
+    return (
+      <div className={late > 0 ? 'text-[11px] font-medium text-danger' : 'text-[11px] font-normal text-ink-subtle'}>
+        due {dayjs(item.dueDate).format('DD MMM')}{late > 0 ? ` · ${late} d late` : ''}
+      </div>
+    );
+  };
+
+  // By customer view: one reminder per unpaid / part-paid invoice of that customer, and their ledger
+  const openLedger = (customerId) => navigate('/customers/ledger/' + encodeURIComponent(encryptData(customerId)));
+
+  // Totals of the rows on this page (voided and drafts left out of money columns)
+  const live = (invoices || []).filter((i) => !['void', 'cancelled', 'draft'].includes(i.status));
+  const sum = (key) => live.reduce((n, i) => n + Number(i[key] || 0), 0);
   const closePayment = () => setPaymentModal({ isOpen: false, invoice: null, amount: '', method: 'cash', reference: '', notes: '' });
   const closeVoid = () => setVoidModal({ isOpen: false, invoiceId: null, reason: '' });
 
@@ -239,29 +314,57 @@ export default function SalesInvoiceList() {
       header: 'Customer',
       sortable: true,
       render: (item) => (
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Avatar name={customerName(item)} size="sm" />
-          <div className="min-w-0 truncate font-semibold text-ink">{customerName(item)}</div>
+        <div className="min-w-0 max-w-[180px]" title={customerName(item)}>
+          <div className="truncate font-semibold text-ink">{customerName(item)}</div>
+          <div className="text-[11.5px] tabular-nums text-ink-subtle">{customerPhone(item) || 'No phone'}</div>
         </div>
       ),
     },
     {
-      key: 'customerPhone',
-      header: 'Phone',
-      hideBelow: 'lg',
-      render: (item) => <span className="tabular-nums">{item.customerSnapshot?.phone || item.customerId?.phone || 'No phone'}</span>,
+      key: 'invoiceDate',
+      header: 'Date',
+      sortable: true,
+      render: (item) => (
+        <div title={formatDocDate(item.invoiceDate, item.createdAt)}>
+          <div>{dayjs(item.invoiceDate).format('DD MMM YY')}</div>
+          {item.createdAt && <div className="text-[11.5px] text-ink-subtle">{dayjs(item.createdAt).format('h:mm a')}</div>}
+        </div>
+      ),
     },
-    { key: 'invoiceDate', header: 'Date', sortable: true, render: (item) => formatDateWithTiming(item.invoiceDate) },
     { key: 'totalAmount', header: 'Amount (₹)', type: 'money', sortable: true, mobile: 'amount' },
-    { key: 'paidAmount', header: 'Paid (₹)', type: 'money', sortable: true, hideBelow: 'lg', cellClassName: 'font-medium text-success' },
+    { key: 'paidAmount', header: 'Paid (₹)', type: 'money', sortable: true, hideBelow: '2xl', cellClassName: 'font-medium text-success' },
     {
       key: 'balanceAmount',
       header: 'Balance (₹)',
       type: 'money',
       sortable: true,
-      render: (item) => <span className={item.balanceAmount > 0 ? 'text-danger' : 'font-normal text-ink-subtle'}>{inr(item.balanceAmount)}</span>,
+      render: (item) => (
+        <>
+          <span className={item.balanceAmount > 0 ? 'text-danger' : 'font-normal text-ink-subtle'}>{inr(item.balanceAmount)}</span>
+          {dueLine(item)}
+        </>
+      ),
     },
-    { key: 'status', header: 'Status', type: 'status', sortable: true },
+    {
+      key: 'returns',
+      header: 'Product returned',
+      hideBelow: 'lg',
+      render: (item) => {
+        const rets = item.returns || [];
+        if (!rets.length) return <span className="text-ink-subtle">—</span>;
+        const items = rets.flatMap((r) => r.items || []);
+        const amount = rets.reduce((n, r) => n + Number(r.totalAmount || 0), 0);
+        const draft = rets.some((r) => r.status === 'draft');
+        const label = items.map((l) => `${l.productName} × ${Number(l.qty)}`).join(', ');
+        return (
+          <div className="min-w-0 max-w-[200px]" title={`${rets.map((r) => r.returnNumber).join(', ')}: ${label}`}>
+            <div className="truncate text-ink">{items.slice(0, 2).map((l) => `${l.productName} × ${Number(l.qty)}`).join(', ')}{items.length > 2 ? ` +${items.length - 2} more` : ''}</div>
+            <div className="text-[11.5px] tabular-nums text-ink-subtle">{inr(amount)}{draft ? ' · Draft' : ''}</div>
+          </div>
+        );
+      },
+    },
+    { key: 'status', header: 'Status', type: 'status', sortable: true, statusLabel: (item) => ({ partially_paid: 'Part paid', void: 'Voided' })[item.status] },
   ];
 
   const rowActions = (item) => [
@@ -279,33 +382,82 @@ export default function SalesInvoiceList() {
     item.status === 'draft' && { label: 'Delete draft', icon: Trash2, danger: true, onClick: () => handleDeleteClick(item) },
   ];
 
+  const dateFilter = (
+    <>
+      <div className="w-44">
+        <Select searchable={false} aria-label="Invoice date" size="sm" value={period} onChange={changePeriod} options={PERIODS} />
+      </div>
+      {period === 'custom' && (
+        <div className="w-64">
+          <DateRangePicker size="sm" value={customRange} onChange={(r) => { setCustomRange(r); setCurrentPage(1); }} allowClear={false} />
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Sales Invoices"
-        actions={<Button startIcon={<Plus />} onClick={handleCreateClick}>Create Invoice</Button>}
+        actions={
+          <>
+            <Segmented aria-label="List view" size="sm" options={VIEWS} value={view} onChange={setView} />
+            <Button startIcon={<Plus />} onClick={handleCreateClick}>Create Invoice</Button>
+          </>
+        }
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Draft" value={inr(draftMetrics.amount)} chip={invoicesLabel(draftMetrics.count)} icon={FileText} tone="neutral" active={selectedStatus === 'draft'} onClick={() => toggleStatus('draft')} />
-        <StatCard label="Unpaid" value={inr(unpaidMetrics.amount)} chip={invoicesLabel(unpaidMetrics.count)} icon={Clock} tone="warning" active={selectedStatus === 'unpaid'} onClick={() => toggleStatus('unpaid')} />
-        <StatCard label="Paid" value={inr(paidMetrics.amount)} chip={invoicesLabel(paidMetrics.count)} icon={CheckCircle2} tone="success" active={selectedStatus === 'paid'} onClick={() => toggleStatus('paid')} />
-        <StatCard label="Voided" value={inr(voidMetrics.amount)} chip={invoicesLabel(voidMetrics.count)} icon={XCircle} tone="danger" active={selectedStatus === 'voided'} onClick={() => toggleStatus('voided')} />
-      </div>
+      <SummaryStrip
+        value={selectedStatus}
+        onChange={changeStatus}
+        items={[
+          { value: 'all', label: 'All invoices', count: allCount, amount: inr(allAmount), sub: `${inr(unpaidMetrics.due + partMetrics.due)} to collect` },
+          { value: 'draft', label: 'Draft', count: draftMetrics.count, amount: inr(draftMetrics.amount), sub: 'not issued yet' },
+          { value: 'unpaid', label: 'Unpaid', count: unpaidMetrics.count, amount: `${inr(unpaidMetrics.due)} due`, tone: 'danger', sub: 'nothing received' },
+          { value: 'partially_paid', label: 'Part paid', count: partMetrics.count, amount: `${inr(partMetrics.due)} due`, tone: 'warning', sub: `${inr(partMetrics.paid)} received` },
+          { value: 'paid', label: 'Paid', count: paidMetrics.count, amount: inr(paidMetrics.amount), tone: 'success', sub: 'fully received' },
+          { value: 'voided', label: 'Voided', count: voidMetrics.count, amount: inr(voidMetrics.amount), tone: 'muted', sub: 'cancelled bills' },
+        ]}
+      />
 
+      {view === 'day' && (
+        <>
+          <Card padding="sm" className="flex flex-wrap items-center gap-2">
+            {dateFilter}
+            <span className="ml-auto text-xs text-ink-subtle">Status from the strip above · newest day first</span>
+          </Card>
+          <InvoicesDayWise
+            params={{ ...dates, ...(selectedStatus !== 'all' ? { status: apiStatus(selectedStatus) } : {}) }}
+            rowActions={rowActions}
+            onOpen={handleViewClick}
+            refreshToken={invoices}
+          />
+        </>
+      )}
+
+      {view === 'register' && (
+        <InvoiceQuickView
+          row={peekRow}
+          rows={invoices || []}
+          onMove={(r) => setPeekId(r._id)}
+          onClose={() => setPeekId(null)}
+          onOpenFull={handleViewClick}
+          rowActions={rowActions}
+          onLedger={openLedger}
+          refreshToken={invoices}
+        />
+      )}
+
+      {view === 'register' && (
       <DataTable
         columns={columns}
         rows={invoices}
         loading={loading}
-        tabs={[
-          { value: 'all', label: 'All' },
-          { value: 'draft', label: 'Draft', count: draftMetrics.count },
-          { value: 'unpaid', label: 'Unpaid', count: unpaidMetrics.count },
-          { value: 'paid', label: 'Paid', count: paidMetrics.count },
-          { value: 'voided', label: 'Voided', count: voidMetrics.count },
-        ]}
-        tab={selectedStatus}
-        onTabChange={changeStatus}
+        filters={dateFilter}
+        footer={invoices?.length ? {
+          label: `Total · ${invoices.length} on this page`,
+          values: { totalAmount: inr(sum('totalAmount')), paidAmount: inr(sum('paidAmount')), balanceAmount: inr(sum('balanceAmount')) },
+        } : undefined}
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
@@ -317,13 +469,13 @@ export default function SalesInvoiceList() {
           onClear: () => {
             setSearchTerm('');
             setCurrentPage(1);
-            const params = { page: 1, limit: pageSize };
-            if (selectedStatus !== 'all') params.status = selectedStatus;
+            const params = { page: 1, limit: pageSize, ...dates };
+            if (selectedStatus !== 'all') params.status = apiStatus(selectedStatus);
             dispatch(getSalesInvoices(params));
           },
         }}
         rowActions={rowActions}
-        onRowClick={handleViewClick}
+        onRowClick={handleRowClick}
         empty={{
           icon: FileText,
           title: 'No sales invoices found',
@@ -342,6 +494,7 @@ export default function SalesInvoiceList() {
           pageSizeOptions: [10, 20, 50, 100],
         }}
       />
+      )}
 
       {/* Record payment */}
       <Modal

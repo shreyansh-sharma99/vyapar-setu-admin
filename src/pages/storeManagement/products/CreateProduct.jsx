@@ -3,9 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Button, Card, PageHeader, Spinner } from '@/components/ui';
-import { getCategories } from '../categories/services/categorySlice';
-import { getBrands } from '../brands/services/brandSlice';
-import { getManufacturers } from '../manufacturers/services/manufacturerSlice';
+import { useCatalogOptions } from '@/utility/catalogOptions';
 import { createProduct, resetProductStatus, clearProductToast } from './services/productSlice';
 import ProductForm from './components/ProductForm';
 import ToastStack from './components/ToastStack';
@@ -17,15 +15,11 @@ export default function CreateProduct({ itemType = 'goods' }) {
   const navigate = useNavigate();
   const { toasts, showToast } = useToasts(4500);
 
-  const { categories, loading: categoriesLoading } = useSelector((state) => state.category);
-  const { brands, loading: brandsLoading } = useSelector((state) => state.brand);
-  const { manufacturers, loading: manufacturersLoading } = useSelector((state) => state.manufacturer);
+  // dropdown names: one shared, cached call (GET /lookups/catalog-options)
+  const { categories, subcategories, brands, manufacturers, loading: optionsLoading } = useCatalogOptions();
   const { loading, error } = useSelector((state) => state.product);
 
   useEffect(() => {
-    dispatch(getCategories());
-    dispatch(getBrands());
-    dispatch(getManufacturers());
     dispatch(resetProductStatus());
   }, [dispatch]);
 
@@ -40,7 +34,7 @@ export default function CreateProduct({ itemType = 'goods' }) {
     }
   };
 
-  const isLoading = categoriesLoading || brandsLoading || manufacturersLoading;
+  const isLoading = optionsLoading;
 
   return (
     <div className="flex flex-col gap-5">
@@ -65,6 +59,7 @@ export default function CreateProduct({ itemType = 'goods' }) {
           categories={categories || []}
           brands={brands || []}
           manufacturers={manufacturers || []}
+          subcategoryOptions={subcategories}
           submitting={loading}
           error={error}
           onSubmit={handleSubmit}

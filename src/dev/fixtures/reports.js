@@ -215,13 +215,28 @@ function priceOverrides(q = {}) {
   return ok({ rows: shown, people, totals: { lines: shown.length, difference: sum(shown, 'difference') } });
 }
 
+// ?page&limit[&search]: one page of rows, like the backend (utils/reportPage.js); totals untouched
+const paged = (body, q, textOf) => {
+  if (q.page === undefined && q.limit === undefined) return body;
+  const s = String(q.search || '').toLowerCase();
+  const all = (body.data.rows || []).filter((r) => !s || textOf(r).toLowerCase().includes(s));
+  const limit = Number(q.limit) || 10;
+  const page = Math.min(Math.max(1, Math.ceil(all.length / limit)), Math.max(1, Number(q.page) || 1));
+  return { ...body, data: { ...body.data, rows: all.slice((page - 1) * limit, page * limit), total: all.length, page, limit } };
+};
+
 export function answer(url, q = {}) {
-  if (url === '/reports/sales-register') return salesRegister();
-  if (url === '/reports/gstr1') return gstr1();
+  if (url === '/reports/sales-register') return paged(salesRegister(), q, (r) => `${r.docNumber} ${r.customer} ${r.gstin || ''}`);
+  if (url === '/reports/gstr1') {
+    // the page asks withChecks=true: the checks and the filing frequency come with the summary
+    const body = gstr1();
+    return { ...body, data: { ...body.data, frequency: 'monthly', checks: { rows: [], counts: { errors: 0, warnings: 0 } } } };
+  }
+  if (url === '/reports/gst-checks') return { success: true, data: { rows: [], counts: { errors: 0, warnings: 0 } } };
   if (url === '/reports/hsn-summary') return hsnSummary();
   if (url === '/reports/ageing') return ageing();
   if (url === '/reports/batch-sales') return batchSales(q); // product view → Batches
-  if (url === '/reports/profit') return profit(q);
+  if (url === '/reports/profit') return paged(profit(q), q, (r) => `${r.label || ''} ${r.customer || ''}`);
   if (url === '/reports/price-overrides') return priceOverrides(q);
   return undefined;
 }

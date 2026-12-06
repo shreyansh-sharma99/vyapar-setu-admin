@@ -69,17 +69,9 @@ export const DEFAULT_INVOICE_LAYOUT = {
       DN: 'DN',
     },
   },
-  bankDetails: {
-    accountName: 'Himanshu jangis',
-    accountNumber: '6784947474784',
-    ifsc: 'SBIN0001234',
-    upiId: '7073083470@ybl',
-    bankName: 'State Bank of India',
-  },
-  terms:
-    'Payment Due Date: State the exact date or use standard net terms like Net 15, Net 30, or Net 45 (meaning payment is due in 15, 30, or 45 days from the invoice date).',
-  notes:
-    'Accepted Payment Methods: List approved ways to pay, such as bank transfer, UPI ID, or credit card, and note who covers transaction fees.',
+  bankDetails: { accountName: '', accountNumber: '', ifsc: '', upiId: '', bankName: '' },
+  terms: '',
+  notes: '',
 };
 
 const initialState = {

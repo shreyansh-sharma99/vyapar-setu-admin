@@ -7,9 +7,8 @@ import {
   Button, Card, Field, FormActions, FormGrid, Input, PageHeader, Section, Select, SkeletonRows, Switch,
 } from '@/components/ui';
 import {
-  getStaffPermissionCatalog,
+  getStaffFormOptions,
   getRoleOptions,
-  getDesignationOptions,
   getStaffById,
   createStaff,
   updateStaff,
@@ -240,9 +239,8 @@ export default function StaffForm() {
 
   useEffect(() => {
     dispatch(resetStaffStatus());
-    dispatch(getStaffPermissionCatalog());
-    dispatch(getRoleOptions());
-    dispatch(getDesignationOptions());
+    // permissions, roles and designations in one call
+    dispatch(getStaffFormOptions('permissions,roles,designations'));
     if (staffId) dispatch(getStaffById(staffId));
     return () => {
       dispatch(clearCurrentStaff());

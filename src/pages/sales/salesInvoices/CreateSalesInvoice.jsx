@@ -8,7 +8,7 @@ import {
   Section, Segmented, Select, Spinner, Switch, ToastStack, TotalsInput, TotalsPanel, TotalsRow, TotalsToggle, useShortcuts,
 } from '@/components/ui';
 import ProductSearchPicker, { BarcodeScanInput } from '../components/ProductSearchPicker';
-import { getProductForLineApi, lookupCustomersApi, createCustomerQuickApi } from '../services/productLookupService';
+import { getProductForLineApi, getProductsForLinesApi, lookupCustomersApi, createCustomerQuickApi } from '../services/productLookupService';
 import BatchPickerModal from '../components/BatchPickerModal';
 import { lookupBillFieldsApi } from '@/pages/Invoices/billFields/services/billFieldService';
 import { PastVisits } from '@/pages/customer/components/VisitHistory';
@@ -167,7 +167,8 @@ export default function CreateSalesInvoice() {
     const missing = [...new Set(lineProductKey.split(',').filter(Boolean))].filter((pid) => !productCache[pid]);
     if (missing.length === 0) return undefined;
     let cancelled = false;
-    Promise.all(missing.map((pid) => getProductForLineApi(pid).catch(() => null))).then((rows) => {
+    // all of them in one call (not one per line)
+    getProductsForLinesApi(missing).catch(() => []).then((rows) => {
       if (cancelled) return;
       setProductCache((prev) => {
         const next = { ...prev };
@@ -409,12 +410,17 @@ export default function CreateSalesInvoice() {
 
   // The products that come with a service, as their own lines (batch price, removable).
   const addIncludedLines = async (service, groupKey) => {
-    const rows = await Promise.all((service.includedItems || []).map(async (inc) => {
-      const goods = await getProductForLineApi(inc.productId?._id || inc.productId).catch(() => null);
+    // every included product in one call (not one per product)
+    const items = service.includedItems || [];
+    const idOf = (inc) => String(inc.productId?._id || inc.productId || '');
+    const found = items.length ? await getProductsForLinesApi(items.map(idOf)).catch(() => []) : [];
+    const byId = new Map(found.map((p) => [String(p._id), p]));
+    const rows = items.map((inc) => {
+      const goods = byId.get(idOf(inc));
       if (!goods) return null;
       cacheProduct(goods);
       return { ...blankLine('goods'), ...productLineFields(goods), groupKey, baseQty: inc.qty, qty: inc.qty, unit: inc.unit || goods.unit || 'pcs' };
-    }));
+    });
     setLineItems((prev) => {
       const at = prev.findIndex((item) => item.groupKey === groupKey && item.itemType === 'service');
       if (at === -1) return prev;

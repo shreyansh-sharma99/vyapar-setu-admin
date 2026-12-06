@@ -142,6 +142,7 @@ export function answer(url, params = {}) {
     return { data: { prices } };
   }
   const groups = { brands: BRANDS, categories: CATEGORIES, subcategories: SUBCATEGORIES, manufacturers: MANUFACTURERS };
+  if (url === '/lookups/catalog-options') return { success: true, data: groups };
   if ((m = url.match(/^\/(brands|categories|subcategories|manufacturers)(?:\/([^/?]+))?/))) {
     const rows = groups[m[1]];
     if (m[2]) return one(rows, m[2]);

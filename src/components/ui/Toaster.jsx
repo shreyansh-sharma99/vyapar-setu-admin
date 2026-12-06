@@ -27,7 +27,7 @@ function ToastStack({ toasts = [], onDismiss, className }) {
         return (
           <div
             key={t.id}
-            className="modal-content-enter pointer-events-auto flex items-start gap-3 rounded-control bg-surface px-3 py-2.5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.3)] ring-1 ring-line"
+            className="modal-content-enter pointer-events-auto flex items-start gap-3 rounded-control bg-surface px-3 py-2.5 shadow-[0_12px_32px_-8px_rgba(31,29,26,0.3)] ring-1 ring-line"
           >
             <span className={cn('mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg', TONE_CLASSES[tone])}>
               <Icon className="size-4" aria-hidden="true" />

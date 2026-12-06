@@ -40,7 +40,7 @@ export default function CreateSubcategory() {
     if (success) {
       reset();
       dispatch(resetSubcategoryStatus());
-      navigate('/subcategories', { state: { message: 'Subcategory created successfully.', color: 'success' } });
+      navigate('/subcategories'); // the slice shows "Subcategory created successfully." once
     }
   }, [success, dispatch, reset, navigate]);
 

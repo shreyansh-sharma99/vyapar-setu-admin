@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Section } from '@/components/ui';
 import { encryptData } from '@/utility/crypto';
-import { day, listOf } from '../previewApi';
+import { PERMISSIONS, day, listOf } from '../previewApi';
 import Inventory from '@/pages/inventory/inventory/Inventory';
 import DamagedStock from '@/pages/inventory/inventory/DamagedStock';
 import AdjustStock from '@/pages/inventory/inventory/AdjustStock';
@@ -227,6 +227,15 @@ export function answer(url, q = {}) {
   if (url === '/inventory/audit-logs') return auditLogs(q);
   if (url === '/inventory/batches') return batches();
   if (url === '/staff') return staffPage(STAFF(), q);
+  if (url === '/staff/form-options') {
+    // roles + designations (the permission list comes from previewApi.js PERMISSIONS)
+    const inc = String(q.include || 'permissions,roles,designations');
+    const data = {};
+    if (inc.includes('roles')) data.roles = ROLES();
+    if (inc.includes('designations')) data.designations = DESIGNATIONS();
+    if (inc.includes('permissions')) data.permissions = PERMISSIONS;
+    return { success: true, data };
+  }
   if (url === '/staff/roles') return staffPage(ROLES(), q);
   if (url === '/staff/designations') return staffPage(DESIGNATIONS(), q);
   return undefined;

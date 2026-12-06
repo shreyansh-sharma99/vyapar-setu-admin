@@ -1,10 +1,11 @@
 // Dev-only sample API answers and preview routes for the U6 dashboard pages (/ui-kit/shell/...).
 // answer(url, params) returns the response body, or undefined to let the next fixture / default answer.
 // routes: [{ path, element }] mounted under /ui-kit/shell (element built with createElement, no JSX here).
-// /inventory (stats + low items) and /purchase-bills (stats) already come from inventory.js / previewApi.js.
+// GET /dashboard/overview is put together from the same samples (stock from inventory.js).
 import { createElement } from 'react';
 import Dashboard from '@/pages/Dashboard';
-import { INVOICES, day } from '../previewApi';
+import { INVOICES, PURCHASE_STATS, day } from '../previewApi';
+import { answer as inventoryAnswer } from './inventory';
 
 // Today's counter bills of a Pune kirana (the dashboard asks with dateFrom = dateTo = today).
 const todaysBills = () =>
@@ -39,7 +40,30 @@ const summary = () => {
   return { success: true, data: Object.values(groups) };
 };
 
+// GET /dashboard/overview — every dashboard block in one answer, shaped like the backend.
+const overview = () => {
+  const open = summary().data.filter((s) => ['unpaid', 'partially_paid'].includes(s._id));
+  const sales = todaysBills().filter((i) => !['draft', 'void', 'voided', 'cancelled'].includes(i.status));
+  const stock = inventoryAnswer('/inventory', { stockStatus: 'low', sort: 'qty', order: 'asc', page: 1, limit: 5 }) || {};
+  return {
+    success: true,
+    data: {
+      collect: {
+        amount: open.reduce((n, s) => n + Math.max(0, s.totalAmount - s.paidAmount), 0),
+        count: open.reduce((n, s) => n + s.count, 0),
+      },
+      today: { amount: sales.reduce((n, i) => n + i.totalAmount, 0), count: sales.length },
+      recent: [...todaysBills(), ...INVOICES].slice(0, 8),
+      stock: { stats: stock.stats || {}, items: stock.data || [] },
+      bills: { due: PURCHASE_STATS.due, overdue: PURCHASE_STATS.overdue },
+      followUps: { today: 2, week: 5, overdue: 1 },
+    },
+    errors: {},
+  };
+};
+
 export function answer(url, params = {}) {
+  if (url === '/dashboard/overview') return overview();
   if (url === '/sales-invoices/summary') return summary();
   if (url === '/sales-invoices' && params.dateFrom && !params.page) {
     const rows = todaysBills();

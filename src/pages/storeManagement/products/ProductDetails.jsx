@@ -46,7 +46,6 @@ import ToastStack from './components/ToastStack';
 import PriceHistory from '@/pages/masterSettings/components/PriceHistory';
 import GstHistory from '@/pages/masterSettings/components/GstHistory';
 import useProductPricing from '@/pages/masterSettings/components/useProductPricing';
-import { getTaxRatesApi } from '@/pages/masterSettings/services/gstRateService';
 import { formatDay } from '@/pages/masterSettings/components/gstUtils';
 
 const STOCK_TONE = { in: 'success', low: 'warning', out: 'danger' };
@@ -98,22 +97,10 @@ export default function ProductDetails() {
   const [tab, setTab] = useState(() => (location.hash === '#batches' ? 'batches' : 'overview'));
   const pricing = useProductPricing(id);
   const { toasts, showToast } = useToasts();
-  // GST master: today's rate and the next one that starts later (Master Settings → GST Rates).
-  const [taxInfo, setTaxInfo] = useState({ id: null, data: null });
-  useEffect(() => {
-    if (!id) return undefined;
-    let alive = true;
-    getTaxRatesApi(id)
-      .then((res) => alive && setTaxInfo({ id, data: res?.data || null }))
-      .catch(() => alive && setTaxInfo({ id, data: null }));
-    return () => {
-      alive = false;
-    };
-  }, [id]);
-
   useEffect(() => {
     if (id) {
-      dispatch(getProductById(id)).finally(() => setLoadedId(id));
+      // with the GST master rows (today's rate and the next one), in the same call
+      dispatch(getProductById({ id, include: 'taxRates' })).finally(() => setLoadedId(id));
     }
     return () => {
       dispatch(clearCurrentProduct());
@@ -175,14 +162,15 @@ export default function ProductDetails() {
   const sellAt = customerPrice > 0 ? customerPrice : mrp;
   // From the last purchase (PO → bill): cost before GST, GST on it
   const cost = toNumberOr(p.lastPurchasePrice, 0) || toNumberOr(p.costPrice, 0) || toNumberOr(p.avgCost, 0);
-  const tax = taxInfo.id === id ? taxInfo.data : null;
+  // GST master: today's rate and the next one that starts later (Master Settings → GST Rates)
+  const tax = p.taxRates || null;
   // today's GST from the GST master (falls back to the product card)
   const gstRate = tax?.current ? toNumberOr(tax.current.gstRate, 0) : p.isGstApplicable ? toNumberOr(p.gstRateOverride, 0) : 0;
   const nextGst = (tax?.rows || []).filter((r) => r.status === 'upcoming').sort((a, b) => new Date(a.effectiveFrom) - new Date(b.effectiveFrom))[0] || null;
-  const costGst = Math.round(cost * gstRate) / 100;
-  const costIncl = cost + costGst;
-  const profit = sellAt > 0 && costIncl > 0 ? sellAt - costIncl : null;
-  const profitPct = profit !== null && costIncl > 0 ? Math.round((profit / costIncl) * 1000) / 10 : null;
+  // profit before GST (as in the Profit report): selling price without GST − cost without GST
+  const sellExGst = Math.round((sellAt / (1 + gstRate / 100)) * 100) / 100;
+  const profit = sellAt > 0 && cost > 0 ? Math.round((sellExGst - cost) * 100) / 100 : null;
+  const profitPct = profit !== null && cost > 0 ? Math.round((profit / cost) * 1000) / 10 : null;
   const supplierName = (s) => (s && typeof s === 'object' ? s.name || s.companyName : '') || '';
   const lastSupplier = supplierName(p.lastSupplierId);
   const preferredSupplier = supplierName(p.preferredSupplierId);
@@ -291,7 +279,7 @@ export default function ProductDetails() {
               label="Profit per unit"
               value={profit === null ? '—' : formatINR(profit)}
               tone={profit === null ? 'neutral' : profit >= 0 ? 'success' : 'danger'}
-              note={profit === null ? 'Needs a price and a purchase' : `${profitPct}% on cost incl. GST`}
+              note={profit === null ? 'Needs a price and a purchase' : `${profitPct}% on cost, before GST`}
             />}
           </div>
         </div>
@@ -336,14 +324,13 @@ export default function ProductDetails() {
             />
           </Section>}
 
-          {!isService && <Section title="Cost & profit" description="From the last purchase, per unit.">
+          {!isService && <Section title="Cost & profit" description="From the last purchase, per unit. Cost is what the stock cost you: GST you claim back from a GST-registered supplier is not part of it.">
             <DetailList
               cols={2}
               items={[
-                { label: 'Cost (before GST)', value: cost > 0 ? formatINR(cost) : 'No purchase yet' },
-                { label: `GST on cost${gstRate > 0 ? ` (${gstRate}%)` : ''}`, value: cost > 0 ? formatINR(costGst) : '—' },
-                { label: 'Cost incl. GST', value: cost > 0 ? formatINR(costIncl) : '—' },
-                { label: 'Profit', value: profit === null ? '—' : `${formatINR(profit)}${profitPct !== null ? ` (${profitPct}%)` : ''}`, tone: profit === null ? undefined : profit >= 0 ? 'success' : 'danger' },
+                { label: 'Cost', value: cost > 0 ? formatINR(cost) : 'No purchase yet' },
+                { label: `Selling price before GST`, value: sellAt > 0 ? formatINR(sellExGst) : '—' },
+                { label: 'Profit (before GST)', value: profit === null ? '—' : `${formatINR(profit)}${profitPct !== null ? ` (${profitPct}%)` : ''}`, tone: profit === null ? undefined : profit >= 0 ? 'success' : 'danger' },
                 { label: 'Last bought', value: p.lastPurchaseDate ? formatDateWithTiming(p.lastPurchaseDate) : '' },
                 { label: 'Last supplier', value: lastSupplier },
                 { label: 'Preferred supplier', value: preferredSupplier },

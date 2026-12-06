@@ -1,4 +1,5 @@
 import apiClient from '@/utility/Http';
+import { decryptData } from '@/utility/crypto';
 
 export const loginApi = async (credentials) => {
   const response = await apiClient.post('/auth/login', credentials);
@@ -6,7 +7,12 @@ export const loginApi = async (credentials) => {
 };
 
 export const logoutApi = async () => {
-  const response = await apiClient.post('/auth/logout');
+  // this device's refresh token: the server signs out only this device
+  const readToken = () => {
+    try { const enc = localStorage.getItem('_v_rt'); return enc ? decryptData(enc) || '' : ''; } catch { return ''; }
+  };
+  const refreshToken = readToken();
+  const response = await apiClient.post('/auth/logout', refreshToken ? { refreshToken } : {});
   return response.data;
 };
 

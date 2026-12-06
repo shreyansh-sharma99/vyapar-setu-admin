@@ -11,8 +11,7 @@ import {
   changeStaffStatus,
   deleteStaff,
   clearStaffToast,
-  getRoleOptions,
-  getDesignationOptions,
+  getStaffFormOptions,
 } from './services/staffSlice';
 
 const STATUS_OPTIONS = [
@@ -67,8 +66,8 @@ export default function StaffList() {
   }, [dispatch, currentPage, pageSize, selectedStatus, selectedRole, selectedDesignation]);
 
   useEffect(() => {
-    dispatch(getRoleOptions());
-    dispatch(getDesignationOptions());
+    // role + designation names for the filters, in one call
+    dispatch(getStaffFormOptions('roles,designations'));
   }, [dispatch]);
 
   useEffect(() => {

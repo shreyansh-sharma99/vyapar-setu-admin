@@ -31,6 +31,7 @@ import { Pagination } from './Pagination';
  *     onRowClick={(row) => navigate(…)}
  *     pagination={{ page, pageSize, total, onPageChange, onPageSizeChange }}   // or 'client'
  *     empty={{ title: 'No invoices yet', action: <Button …/> }}
+ *     footer={{ label: 'Total · this page', values: { totalAmount: '₹ 2,18,807' } }}   // totals row under the table
  *   />
  *
  * Column `type`: text (default) · money (₹, Indian grouping, right) · number (right) · date (24 Oct 2026)
@@ -96,7 +97,7 @@ function ActionButton({ item }) {
       size="icon-sm"
       title={item.label}
       aria-label={item.label}
-      className={tone}
+      className={cn("h-7 w-7", tone)}
       disabled={item.disabled}
       onClick={() => item.onClick?.()}
     >
@@ -198,6 +199,7 @@ function DataTable({
   sort: controlledSort,
   onSortChange,
   maxHeight,
+  footer,
   className,
 }) {
   const keyOf = (row, i) => (typeof rowKey === 'function' ? rowKey(row, i) : row?.[rowKey] ?? i);
@@ -458,6 +460,30 @@ function DataTable({
               );
             })}
           </tbody>
+          {footer && (
+            <tfoot>
+              <tr className="[&>td]:sticky [&>td]:bottom-0 [&>td]:border-t [&>td]:border-line-strong [&>td]:bg-fill-2 [&>td]:font-bold">
+                {selectable && <td className="left-0 z-[3] border-r border-line px-3 py-2.5" />}
+                {visible.map((col, ci) => {
+                  const firstData = visible.findIndex((c) => !c.sticky);
+                  const value = footer.values?.[col.key];
+                  return (
+                    <td
+                      key={colKey(col, ci)}
+                      className={cn(
+                        'whitespace-nowrap border-r border-line px-4 py-2.5 text-ink last:border-r-0',
+                        RIGHT_TYPES.has(col.type) && 'text-right tabular-nums',
+                        col.sticky && cn('z-[3]', selectable ? 'left-11' : 'left-0'),
+                        col.hideBelow && HIDE_BELOW[col.hideBelow]
+                      )}
+                    >
+                      {ci === firstData ? footer.label : value ?? null}
+                    </td>
+                  );
+                })}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 
@@ -498,6 +524,14 @@ function DataTable({
             </li>
           );
         })}
+        {footer && (
+          <li className="flex flex-col gap-1 rounded-control border border-line-strong bg-surface p-3.5 text-xs">
+            <span className="font-bold text-ink">{footer.label}</span>
+            {visible.filter((c) => footer.values?.[c.key] !== undefined).map((c) => (
+              <span key={c.key} className="flex justify-between gap-3"><span className="text-ink-subtle">{c.header}</span><span className="font-semibold tabular-nums text-ink">{footer.values[c.key]}</span></span>
+            ))}
+          </li>
+        )}
       </ul>
     </>
   );

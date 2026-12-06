@@ -21,7 +21,7 @@ export const FIELD_SIZES = {
 
 /** Floating panel: Select menu, DropdownMenu, Popover. */
 export const PANEL =
-  'bg-surface text-ink rounded-control border border-line shadow-[0_12px_32px_-8px_rgba(30,27,75,0.25)] p-1';
+  'bg-surface text-ink rounded-control border border-line shadow-[0_12px_32px_-8px_rgba(31,29,26,0.25)] p-1';
 
 /** Line items table cells (LineItemsTable). */
 export const LINE_TH =

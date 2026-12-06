@@ -5,7 +5,7 @@ import { Edit2, Check, Trash2, Download } from 'lucide-react';
 import { decryptData, encryptData } from '@/utility/crypto';
 import {
   Button, Card, ConfirmDialog, DetailList, DocumentLayout, labelForStatus, Field, Input, LineItemsTable, LineRow, Modal, PageHeader, PartyCard,
-  Badge, Section, Select, SkeletonRows, ToastStack, TotalsPanel, TotalsRow, LINE_TD, LINE_TH,
+  Badge, Section, SkeletonRows, ToastStack, TotalsPanel, TotalsRow, LINE_TD, LINE_TH,
 } from '@/components/ui';
 import {
   getCreditNoteById,
@@ -16,7 +16,7 @@ import {
   clearCreditNoteToast,
 } from './services/creditNoteSlice';
 import { downloadCreditNotePdfApi } from './services/creditNoteService';
-import { getSalesInvoices } from '../salesInvoices/services/salesInvoiceSlice';
+import InvoicePicker from '../components/InvoicePicker';
 import { firstAddress, customerAddress } from '../components/address';
 
 /** ₹ with two decimals, as this page always showed amounts. */
@@ -25,7 +25,7 @@ const rs = (v) => `₹${Number(v || 0).toFixed(2)}`;
 const CN_TONE = { issued: 'success', draft: 'neutral' };
 
 // ─── Apply Credit Note Modal ──────────────────────────────────────────────────
-function ApplyModal({ isOpen, onClose, onConfirm, creditNote, invoices }) {
+function ApplyModal({ isOpen, onClose, onConfirm, creditNote }) {
   const [salesInvoiceId, setSalesInvoiceId] = useState('');
   const [amount, setAmount] = useState(0);
 
@@ -63,14 +63,13 @@ function ApplyModal({ isOpen, onClose, onConfirm, creditNote, invoices }) {
         className="flex flex-col gap-4"
       >
         <Field label="Target sales invoice" required>
-          <Select
+          {/* search as you type (GET /sales-invoices/picker), not every bill up front */}
+          <InvoicePicker
+            purpose="credit"
             value={salesInvoiceId}
+            selected={typeof creditNote?.salesInvoiceId === 'object' ? creditNote.salesInvoiceId : null}
             onChange={(v) => setSalesInvoiceId(v)}
-            placeholder="Select Invoice..."
-            options={(invoices || []).map((inv) => ({
-              value: inv._id,
-              label: `${inv.invoiceNumber} - ${inv.customerSnapshot?.name || 'Walk-in'} (₹${inv.totalAmount?.toFixed(2)})`,
-            }))}
+            placeholder="Search invoice no., customer or phone"
           />
         </Field>
 
@@ -98,7 +97,6 @@ export default function CreditNoteDetails() {
 
   const id = encryptedId ? decryptData(decodeURIComponent(encryptedId)) : null;
   const { currentCreditNote: creditNote, loading, toast: reduxToast } = useSelector((s) => s.creditNote);
-  const { invoices } = useSelector((s) => s.salesInvoice);
   const [toasts, setToasts] = useState([]);
   const [deleteModal, setDeleteModal] = useState(false);
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, type: null });
@@ -112,7 +110,6 @@ export default function CreditNoteDetails() {
 
   useEffect(() => {
     if (id) dispatch(getCreditNoteById(id));
-    dispatch(getSalesInvoices({ limit: 1000 }));
     return () => { dispatch(clearCurrentCreditNote()); };
   }, [dispatch, id]);
 
@@ -342,7 +339,6 @@ export default function CreditNoteDetails() {
         onClose={() => setApplyModal(false)}
         onConfirm={handleApplyConfirm}
         creditNote={creditNote}
-        invoices={invoices}
       />
 
       {/* ── Toaster ── */}

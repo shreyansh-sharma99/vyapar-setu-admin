@@ -1,5 +1,5 @@
 import { Button, DetailList, LineItemsTable, LineRow, Modal, LINE_TD, LINE_TH } from '@/components/ui';
-import { formatDate } from '@/utility/dateTiming';
+import { formatDate, formatFieldValue } from '@/utility/dateTiming';
 import { inr } from '@/pages/Invoices/invoiceLayout/components/invoiceDoc';
 import { PAYMENT_METHOD_LABELS } from './paymentMethods';
 
@@ -173,7 +173,7 @@ export default function InvoiceFullDetails({ open, onClose, invoice }) {
           <Block title="Bill details">
             <DetailList
               cols={3}
-              items={fields.map((f) => ({ key: f.key, label: f.printOnBill === false ? `${f.label} (not printed)` : f.label, value: f.value }))}
+              items={fields.map((f) => ({ key: f.key, label: f.printOnBill === false ? `${f.label} (not printed)` : f.label, value: formatFieldValue(f.value) }))}
             />
           </Block>
         )}

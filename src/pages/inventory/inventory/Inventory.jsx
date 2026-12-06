@@ -13,7 +13,7 @@ import {
 import { FaHistory } from 'react-icons/fa';
 import { Badge, Button, DataTable, PageHeader, Select, StatCard } from '@/components/ui';
 import { getInventory } from './services/inventorySlice';
-import { getCategoryOptionsApi, getBrandOptionsApi } from './services/inventoryService';
+import { useCatalogOptions } from '@/utility/catalogOptions';
 import { StockStatusPill, InventoryToaster } from './components/InventoryShared';
 import {
   formatCurrency,
@@ -46,23 +46,13 @@ export default function Inventory() {
   const [pageSize, setPageSize] = useState(10);
   const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
 
-  const [categories, setCategories] = useState([]);
-  const [brands, setBrands] = useState([]);
+  const { categories, brands } = useCatalogOptions(); // filter options (shared, cached)
 
   // Message passed from Adjust Stock
   const { toasts, showToast } = useToasts(location.state);
   useEffect(() => {
     if (location.state?.message) window.history.replaceState({}, document.title);
   }, [location.state]);
-
-  useEffect(() => {
-    getCategoryOptionsApi()
-      .then((res) => setCategories(Array.isArray(res?.data) ? res.data : []))
-      .catch(() => setCategories([]));
-    getBrandOptionsApi()
-      .then((res) => setBrands(Array.isArray(res?.data) ? res.data : []))
-      .catch(() => setBrands([]));
-  }, [dispatch]);
 
   const params = useMemo(
     () => ({

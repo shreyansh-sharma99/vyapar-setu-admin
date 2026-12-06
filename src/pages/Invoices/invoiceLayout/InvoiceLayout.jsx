@@ -307,7 +307,7 @@ export default function InvoiceLayout() {
                 <Input
                   value={formData.bankDetails?.accountName || ''}
                   onChange={(e) => updateField('bankDetails.accountName', e.target.value)}
-                  placeholder="Himanshu jangis"
+                  placeholder="Account holder name"
                 />
               </Field>
 
@@ -315,7 +315,7 @@ export default function InvoiceLayout() {
                 <Input
                   value={formData.bankDetails?.accountNumber || ''}
                   onChange={(e) => updateField('bankDetails.accountNumber', e.target.value)}
-                  placeholder="6784947474784"
+                  placeholder="Account number"
                   className="font-mono"
                 />
               </Field>
@@ -333,7 +333,7 @@ export default function InvoiceLayout() {
                 <Input
                   value={formData.bankDetails?.upiId || ''}
                   onChange={(e) => updateField('bankDetails.upiId', e.target.value)}
-                  placeholder="7073083470@ybl"
+                  placeholder="yourname@upi"
                 />
               </Field>
             </FormGrid>
@@ -346,6 +346,7 @@ export default function InvoiceLayout() {
                 rows={3}
                 value={formData.terms || ''}
                 onChange={(e) => updateField('terms', e.target.value)}
+                placeholder="e.g. Payment due within 15 days. Goods once sold are taken back only within the return period."
               />
             </Field>
 
@@ -354,8 +355,10 @@ export default function InvoiceLayout() {
                 rows={3}
                 value={formData.notes || ''}
                 onChange={(e) => updateField('notes', e.target.value)}
+                placeholder="e.g. Pay by UPI or bank transfer. Thank you for your business."
               />
             </Field>
+            <p className="text-xs text-ink-subtle">Leave these empty to print the default terms and notes from General Invoice Setting.</p>
           </Section>
 
           {/* 8. SAVE CHANGES */}

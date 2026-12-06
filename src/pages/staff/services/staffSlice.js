@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import {
   getStaffPermissionCatalogApi,
+  getStaffFormOptionsApi,
   getStaffListApi,
   getStaffByIdApi,
   createStaffApi,
@@ -116,6 +117,22 @@ export const getRoles = createAsyncThunk(
       return await getRolesApi(params);
     } catch (error) {
       return rejectWithValue(errorMessage(error, 'Failed to load roles'));
+    }
+  }
+);
+
+/**
+ * The dropdown lists of the staff screens in one call (GET /staff/form-options).
+ * include: 'permissions,roles,designations' (any of them). Fills the same state as
+ * getStaffPermissionCatalog / getRoleOptions / getDesignationOptions.
+ */
+export const getStaffFormOptions = createAsyncThunk(
+  'staff/getStaffFormOptions',
+  async (include, { rejectWithValue }) => {
+    try {
+      return await getStaffFormOptionsApi(include);
+    } catch (error) {
+      return rejectWithValue(errorMessage(error, 'Failed to load the options'));
     }
   }
 );
@@ -324,6 +341,30 @@ const staffSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(getStaffFormOptions.pending, (state, action) => {
+        const inc = String(action.meta.arg || 'permissions,roles,designations');
+        if (inc.includes('permissions')) { state.catalogLoading = true; state.catalogError = null; }
+        if (inc.includes('roles')) state.roleOptionsLoading = true;
+        if (inc.includes('designations')) state.designationOptionsLoading = true;
+      })
+      .addCase(getStaffFormOptions.fulfilled, (state, action) => {
+        const data = action.payload?.data || {};
+        if (data.permissions) {
+          state.catalogLoading = false;
+          state.catalog = {
+            modules: Array.isArray(data.permissions.modules) ? data.permissions.modules : [],
+            levels: Array.isArray(data.permissions.levels) && data.permissions.levels.length ? data.permissions.levels : ['view', 'create', 'update', 'delete'],
+          };
+        }
+        if (data.roles) { state.roleOptionsLoading = false; state.roleOptions = data.roles; }
+        if (data.designations) { state.designationOptionsLoading = false; state.designationOptions = data.designations; }
+      })
+      .addCase(getStaffFormOptions.rejected, (state, action) => {
+        state.catalogLoading = false;
+        state.roleOptionsLoading = false;
+        state.designationOptionsLoading = false;
+        state.catalogError = action.payload || 'Failed to load permissions';
+      })
       .addCase(getStaffPermissionCatalog.pending, (state) => {
         state.catalogLoading = true;
         state.catalogError = null;

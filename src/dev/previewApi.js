@@ -36,7 +36,7 @@ export const INVOICES = [
   ['Amit Sharma', '9700012345', 499, 499, 'paid'],
   ['Fresh Mart', '9123456780', 11780, 0, 'draft'],
   ['Sai Medicals', '9000011111', 23310, 0, 'unpaid'],
-  ['Raj Malhotra', '9555511111', 3620, 0, 'voided'],
+  ['Raj Malhotra', '9555511111', 3620, 0, 'void'],
   ['Annapurna Foods', '9444411111', 7300, 7300, 'paid'],
   ['Hotel Shivam', '9333311111', 15890, 0, 'unpaid'],
 ].map(([name, phone, total, paid, status], i) => ({
@@ -46,7 +46,11 @@ export const INVOICES = [
   customerSnapshot: { name, phone },
   totalAmount: total,
   paidAmount: paid,
-  balanceAmount: status === 'draft' || status === 'voided' ? 0 : total - paid,
+  balanceAmount: status === 'draft' || status === 'void' ? 0 : total - paid,
+  dueDate: ['unpaid', 'partially_paid'].includes(status) ? day(i === 3 ? -17 : 15 - i) : null,
+  taxAmount: Math.round((total - total / 1.08) * 100) / 100,
+  roundOff: 0,
+  customerId: name === 'Walk-in customer' ? null : { _id: `cust-${i}`, firstName: name, phone },
   status,
 }));
 export const PURCHASES = [
@@ -82,10 +86,10 @@ export const BILLS = PURCHASES.filter((p) => p.bill).map((p, i) => ({
   balanceAmount: p.bill.balanceAmount,
   status: p.bill.status,
 }));
-const PURCHASE_STATS = { bills: 4, purchases: 242656, inputTax: 11555, due: 120000, overdue: 33400 };
+export const PURCHASE_STATS = { bills: 4, purchases: 242656, inputTax: 11555, due: 120000, overdue: 33400 };
 
 const CRUD = ['view', 'create', 'update', 'delete'];
-const PERMISSIONS = {
+export const PERMISSIONS = {
   levels: CRUD,
   modules: [
     { key: 'sales', label: 'Sales', levels: CRUD, extras: [{ key: 'change_price', label: 'Change price on a bill' }, { key: 'give_discount', label: 'Give discount' }] },
@@ -102,6 +106,10 @@ export function listOf(rows, q, searchFields) {
   let out = rows;
   if (q.status) out = out.filter((r) => String(q.status).split(',').includes(r.status));
   if (q.overdue) out = out.filter((r) => r.balanceAmount > 0 && new Date(r.dueDate) < new Date());
+  // Date range like the server (invoiceDate / billDate / date, whole days)
+  const when = (r) => String(r.invoiceDate || r.billDate || r.date || '').slice(0, 10);
+  if (q.dateFrom) out = out.filter((r) => !when(r) || when(r) >= q.dateFrom);
+  if (q.dateTo) out = out.filter((r) => !when(r) || when(r) <= q.dateTo);
   if (q.search) out = out.filter((r) => searchFields.some((f) => String(f(r) || '').toLowerCase().includes(String(q.search).toLowerCase())));
   const page = Number(q.page) || 1;
   const limit = Number(q.limit) || 10;
@@ -124,9 +132,22 @@ function answer(config) {
   if (fromGroup !== undefined) return fromGroup;
   if (url === '/sales-invoices/summary') {
     const sum = (s) => INVOICES.filter((i) => i.status === s);
-    return { data: ['draft', 'unpaid', 'paid', 'voided'].map((s) => ({ _id: s, count: sum(s).length, totalAmount: sum(s).reduce((n, i) => n + i.totalAmount, 0) })) };
+    return { data: ['draft', 'unpaid', 'paid', 'void'].map((s) => ({ _id: s, count: sum(s).length, totalAmount: sum(s).reduce((n, i) => n + i.totalAmount, 0) })) };
   }
-  if (url === '/sales-invoices') return listOf(INVOICES, q, [(r) => r.invoiceNumber, (r) => r.customerSnapshot.name]);
+  if (url === '/sales-invoices/picker') {
+    const s = String(q.q || '').toLowerCase();
+    return { data: INVOICES.filter((i) => ['unpaid', 'partially_paid', 'paid'].includes(i.status) && (!s || `${i.invoiceNumber} ${i.customerSnapshot.name}`.toLowerCase().includes(s))).slice(0, 20) };
+  }
+  if (url === '/sales-invoices/customer-dues') {
+    const open = INVOICES.filter((i) => ['unpaid', 'partially_paid'].includes(i.status));
+    return { data: { count: open.length, due: open.reduce((n, i) => n + (i.totalAmount - i.paidAmount), 0) } };
+  }
+  if (url === '/sales-invoices') {
+    const list = listOf(INVOICES, q, [(r) => r.invoiceNumber, (r) => r.customerSnapshot.name]);
+    if (!q.withSummary) return list;
+    const sum = (s) => INVOICES.filter((i) => i.status === s);
+    return { ...list, summary: ['draft', 'unpaid', 'paid', 'void'].map((s) => ({ _id: s, count: sum(s).length, totalAmount: sum(s).reduce((n, i) => n + i.totalAmount, 0) })) };
+  }
   if (url === '/purchase-orders') return { ...listOf(PURCHASES, q, [(r) => r.poNumber, (r) => r.supplierSnapshot.name]), stats: PURCHASE_STATS };
   if (url === '/purchase-bills') return { ...listOf(BILLS, q, [(r) => r.billNumber, (r) => r.supplierSnapshot.name]), stats: PURCHASE_STATS };
   if (url === '/staff/permissions') return { data: PERMISSIONS };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
@@ -31,10 +31,8 @@ import {
 } from '@/components/ui';
 import FileInput from '@/components/inputs/FileInput';
 import BarcodeScannerModal from '@/components/modal/BarcodeScannerModal';
-import { getSubcategoriesApi } from '../../subcategories/services/subcategoryService';
 import { getSimilarProductsApi } from '../services/productService';
 import { runBarcodeCheck, BLOCKING } from '@/pages/purchase/components/barcodeCheck';
-import { getTaxRatesApi } from '@/pages/masterSettings/services/gstRateService';
 import useGstRates from '@/pages/masterSettings/components/useGstRates';
 import { can } from '@/utility/shopPermissions';
 import dayjs from 'dayjs';
@@ -136,6 +134,7 @@ export default function ProductForm({
   categories = [],
   brands = [],
   manufacturers = [],
+  subcategoryOptions = [], // every subcategory; the form shows the selected category's
   submitting = false,
   error = null,
   onSubmit,
@@ -180,30 +179,15 @@ export default function ProductForm({
     qty: String(i.qty),
     unit: i.unit || i.productId?.unit || '',
   })));
-  const [subcats, setSubcats] = useState({ categoryId: null, list: [] });
   const [similar, setSimilar] = useState({ key: '', items: [] });
   const [dismissedKey, setDismissedKey] = useState(null);
-  const [taxInfo, setTaxInfo] = useState({ productId: null, data: null });
   // New product: its GST becomes the first GST master entry (from today). Prices change only
   // in Master Settings → Prices & Offers.
   const initialPricingMode = !isEdit;
 
   // ── GST master (edit only): GST is changed in Master Settings → GST Rates ──
-  useEffect(() => {
-    if (!isEdit || !productId) return undefined;
-    let cancelled = false;
-    getTaxRatesApi(productId)
-      .then((res) => {
-        if (!cancelled) setTaxInfo({ productId, data: res?.data || null });
-      })
-      .catch(() => {
-        if (!cancelled) setTaxInfo({ productId, data: null });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isEdit, productId]);
-  const taxData = isEdit && taxInfo.productId === productId ? taxInfo.data : null;
+  // (the edit page loads the product with ?include=taxRates)
+  const taxData = isEdit ? product?.taxRates || null : null;
   const gstLocked = isEdit;
   const masterGst = taxData?.current || null;
 
@@ -216,22 +200,11 @@ export default function ProductForm({
   const sacWarning = isService && !!sacCode && !/^99\d{4}$/.test(sacCode);
 
   // ── subcategories for the selected category ──
-  useEffect(() => {
-    if (!selectedCategoryId) return undefined;
-    let cancelled = false;
-    getSubcategoriesApi(selectedCategoryId)
-      .then((res) => {
-        if (!cancelled) setSubcats({ categoryId: selectedCategoryId, list: res.data || [] });
-      })
-      .catch(() => {
-        if (!cancelled) setSubcats({ categoryId: selectedCategoryId, list: [] });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedCategoryId]);
-  const subcategories = subcats.categoryId === selectedCategoryId ? subcats.list : [];
-  const subcategoriesLoading = !!selectedCategoryId && subcats.categoryId !== selectedCategoryId;
+  // (picked from the shared catalog options — no call per category)
+  const subcategories = selectedCategoryId
+    ? subcategoryOptions.filter((s) => String(s.categoryId?._id || s.categoryId) === String(selectedCategoryId))
+    : [];
+  const subcategoriesLoading = false;
 
   // ── duplicate check (name blur; the barcode is checked at stock-in) ──
   const runSimilarCheck = useCallback((name) => {

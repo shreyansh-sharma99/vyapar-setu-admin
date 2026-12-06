@@ -115,7 +115,7 @@ export default function UiKit({ setDarkMode }) {
             <div className="flex flex-col gap-2">
               <span className="text-2xl font-extrabold tracking-tight text-ink">New sales invoice</span>
               <span className="text-base font-extrabold text-ink">Section title</span>
-              <span className="text-sm text-ink">Body text in Outfit</span>
+              <span className="text-sm text-ink">Body text in IBM Plex Sans</span>
               <span className="text-sm text-ink-muted">Muted label</span>
               <span className="text-xs text-ink-subtle">Subtle hint text</span>
               <span className="font-mono text-sm text-brand-ink">INV-2026-0413 · 27AABCS1429B1Z5</span>

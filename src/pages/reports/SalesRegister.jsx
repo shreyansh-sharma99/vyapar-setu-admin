@@ -42,32 +42,31 @@ export default function SalesRegister() {
     loading: state.reports.loading.salesRegister,
   }));
 
-  const fetchReport = (from = dateFrom, to = dateTo) => {
-    const params = {};
-    if (from) params.dateFrom = from;
-    if (to) params.dateTo = to;
-
-    setSearchParams(params);
-    dispatch(getSalesRegister(params));
-  };
+  // One page of rows from the server (the totals cards are always over the whole period)
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [searchDraft, setSearchDraft] = useState('');
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
-    fetchReport(initialDateFrom, initialDateTo);
+    const dates = {};
+    if (dateFrom) dates.dateFrom = dateFrom;
+    if (dateTo) dates.dateTo = dateTo;
+    setSearchParams(dates);
+    dispatch(getSalesRegister({ ...dates, page, limit: pageSize, ...(query ? { search: query } : {}) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [dispatch, dateFrom, dateTo, page, pageSize, query]);
 
   const handleApplyFilter = ({ dateFrom: from, dateTo: to }) => {
     setDateFrom(from);
     setDateTo(to);
-    fetchReport(from, to);
+    setPage(1);
   };
 
   const handleResetFilters = () => {
-    const defaultFrom = '2026-04-01';
-    const defaultTo = '2027-03-31';
-    setDateFrom(defaultFrom);
-    setDateTo(defaultTo);
-    fetchReport(defaultFrom, defaultTo);
+    setDateFrom('2026-04-01');
+    setDateTo('2027-03-31');
+    setPage(1);
   };
 
   const totals = salesRegister?.totals || {};
@@ -260,9 +259,22 @@ export default function SalesRegister() {
         columns={columns}
         rows={rows}
         loading={loading}
-        search={{ placeholder: 'Search document no, customer...' }}
+        search={{
+          value: searchDraft,
+          onChange: setSearchDraft,
+          onSubmit: (v) => { setQuery(String(v ?? searchDraft).trim()); setPage(1); },
+          onClear: () => { setQuery(''); setPage(1); },
+          placeholder: 'Search document no, customer...',
+        }}
         empty={{ icon: FileText, title: 'No sales documents found for the selected period.' }}
-        pageSizeOptions={[10, 20, 50, 100, 500]}
+        pagination={{
+          page: salesRegister?.page || page,
+          pageSize,
+          total: salesRegister?.total ?? rows.length,
+          onPageChange: setPage,
+          onPageSizeChange: (n) => { setPageSize(n); setPage(1); },
+          pageSizeOptions: [10, 20, 50, 100, 500],
+        }}
       />
     </div>
   );

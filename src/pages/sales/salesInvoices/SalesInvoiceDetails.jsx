@@ -3,9 +3,10 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Download,
   FileText,
-  CreditCard,
   Ban,
   Mail,
   Edit2,
@@ -13,15 +14,14 @@ import {
   Send,
   MoreHorizontal,
   Printer,
-  Trash2,
   Undo2,
 } from 'lucide-react';
 import { decryptData, encryptData } from '@/utility/crypto';
 import { can } from '@/utility/shopPermissions';
-import { formatDate } from '@/utility/dateTiming';
+import { formatDate, formatFieldValue } from '@/utility/dateTiming';
 import {
-  Alert, Badge, Button, Card, ConfirmDialog, DocumentLayout, DropdownMenu, Field, Input, LineItemsTable, LineRow, Modal,
-  PageHeader, Section, Select, SkeletonRows, StatusBadge, Textarea, ToastStack, TotalsPanel, TotalsRow, LINE_TD, LINE_TH,
+  Alert, Badge, Button, Card, ConfirmDialog, DropdownMenu, Field, Input, Modal,
+  PageHeader, Section, Select, SkeletonRows, StatusBadge, Textarea, ToastStack, useShortcuts,
 } from '@/components/ui';
 import {
   getSalesInvoiceById,
@@ -41,6 +41,7 @@ import { downloadReceiptPdf } from './receiptPdf';
 import { PAYMENT_METHOD_LABELS } from './paymentMethods';
 import ServiceProductsPanel from './ServiceProductsPanel';
 import InvoiceFullDetails from './InvoiceFullDetails';
+import { ActivityCard, CustomerCard, FitWidth, PaymentCard, ReceiptsCard } from './components/InvoicePanels';
 
 const PAYMENT_OPTIONS = Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => ({ value, label }));
 
@@ -55,7 +56,7 @@ export default function SalesInvoiceDetails() {
 
   const id = encryptedId ? decryptData(decodeURIComponent(encryptedId)) : null;
 
-  const { currentInvoice, loading, toast: reduxToast } = useSelector((state) => state.salesInvoice);
+  const { currentInvoice, loading, toast: reduxToast, invoices: listRows } = useSelector((state) => state.salesInvoice);
   const { user } = useSelector((state) => state.auth || {});
   const [toasts, setToasts] = useState([]);
 
@@ -237,6 +238,14 @@ export default function SalesInvoiceDetails() {
     dispatch(generatePaymentLink(currentInvoice._id));
   };
 
+  // ← → move through the invoices of the list page you came from
+  const at = (listRows || []).findIndex((r) => r._id === id);
+  const prevInvoice = at > 0 ? listRows[at - 1] : null;
+  const nextInvoice = at >= 0 && at < listRows.length - 1 ? listRows[at + 1] : null;
+  const openInvoice = (row) => row && navigate(`/sales/invoices/view/${encodeURIComponent(encryptData(row._id))}`, { replace: true });
+  useShortcuts({ ArrowLeft: () => openInvoice(prevInvoice), ArrowRight: () => openInvoice(nextInvoice) });
+  const openLedger = (customerId) => navigate('/customers/ledger/' + encodeURIComponent(encryptData(customerId)));
+
   if (loading || !currentInvoice) {
     return (
       <div className="flex flex-col gap-5">
@@ -263,16 +272,26 @@ export default function SalesInvoiceDetails() {
     currentInvoice.status === 'unpaid' && windowOpen && { label: 'Void invoice', icon: Ban, danger: true, onClick: handleVoidClick },
   ].filter(Boolean);
 
+  const customerLabel = currentInvoice.customerSnapshot?.name || currentInvoice.customerId?.firstName || 'Walk-in customer';
+
   return (
     <>
-      <DocumentLayout
-        header={{
-          title: 'Sales invoice',
-          docNo: currentInvoice.invoiceNumber,
-          actions: (
+      <div className="flex flex-col gap-4">
+        <PageHeader
+          breadcrumb={[{ label: 'Sales', to: '/sales/invoices' }, { label: 'Sales Invoices', to: '/sales/invoices' }, { label: currentInvoice.invoiceNumber }]}
+          title="Sales invoice"
+          docNo={currentInvoice.invoiceNumber}
+          description={`${customerLabel} · ${formatDate(currentInvoice.invoiceDate)}`}
+          actions={
             <>
               <Button variant="secondary" startIcon={<ArrowLeft />} onClick={goBack}>Back</Button>
-              <StatusBadge status={currentInvoice.status} size="md" />
+              {at >= 0 && (
+                <span className="inline-flex">
+                  <Button variant="secondary" size="icon" className="rounded-r-none" title="Previous invoice (←)" aria-label="Previous invoice" disabled={!prevInvoice} onClick={() => openInvoice(prevInvoice)}><ChevronLeft /></Button>
+                  <Button variant="secondary" size="icon" className="-ml-px rounded-l-none" title="Next invoice (→)" aria-label="Next invoice" disabled={!nextInvoice} onClick={() => openInvoice(nextInvoice)}><ChevronRight /></Button>
+                </span>
+              )}
+              <StatusBadge status={currentInvoice.status} size="md" label={{ partially_paid: 'Part paid', void: 'Voided' }[currentInvoice.status]} />
               {currentInvoice.invoiceType && <Badge tone="neutral" size="md">{currentInvoice.invoiceType}</Badge>}
               <Button variant="secondary" onClick={handlePrint} loading={printBusy} startIcon={<Printer />}>
                 {printBusy ? 'Preparing…' : 'Print'}
@@ -289,9 +308,6 @@ export default function SalesInvoiceDetails() {
               {canStartReturn && canReturn && (
                 <Button variant="secondary" onClick={handleReturnClick} startIcon={<Undo2 />}>Return</Button>
               )}
-              {canPay && canTakeReceipt && (
-                <Button onClick={handleMarkPaidClick} startIcon={<CreditCard />}>Receipt</Button>
-              )}
               {moreItems.length > 0 && (
                 <DropdownMenu
                   items={moreItems}
@@ -299,143 +315,100 @@ export default function SalesInvoiceDetails() {
                 />
               )}
             </>
-          ),
-        }}
-        summary={
-          <TotalsPanel title="Payment" totalLabel="Balance" total={inr(currentInvoice.balanceAmount)}>
-            <TotalsRow label="Invoice total" value={inr(currentInvoice.totalAmount)} />
-            <TotalsRow label="Paid" value={inr(currentInvoice.paidAmount)} />
-            {receipts.length > 0 && <TotalsRow label="Receipts" value={receipts.length} />}
-          </TotalsPanel>
-        }
-      >
-        {!windowOpen && ['unpaid', 'partially_paid', 'paid'].includes(currentInvoice.status) && currentInvoice.returnWindowEndsAt && (
-          <Alert tone="neutral">
-            Return window closed on {formatDate(currentInvoice.returnWindowEndsAt)}. Issue a credit note for any correction.
-          </Alert>
-        )}
-
-        {(currentInvoice.customFields || []).length > 0 && (
-          <Alert tone="neutral" title="Bill details">
-            {currentInvoice.customFields.map((f) => <div key={f.key}><b>{f.label}:</b> {f.value}</div>)}
-          </Alert>
-        )}
-
-        {/* Older service lines (not split on the bill); newer ones show in "Products used in services" */}
-        {(currentInvoice.lineItems || []).some((l) => l.consumedItems?.length > 0 && !l.includedOnBill) && (
-          <Alert tone="neutral" title="Goods used in services (not on the bill)">
-            {currentInvoice.lineItems.filter((l) => l.consumedItems?.length > 0 && !l.includedOnBill).map((l, i) => (
-              <div key={i}>
-                <b>{l.productName}:</b>{' '}
-                {l.consumedItems.map((e) => `${e.productName} ${e.qty} ${e.unit}${e.shortQty > 0 ? ` (${e.shortQty} short)` : ''}`).join(', ')}
-              </div>
-            ))}
-          </Alert>
-        )}
-
-        {currentInvoice.voidReason && (
-          <Alert tone="danger" title="Void reason">{currentInvoice.voidReason}</Alert>
-        )}
-
-        {invoiceReturns.length > 0 && (
-          <Alert tone="warning" title="Product returned">
-            {invoiceReturns.map((r) => (
-              <div key={r._id}>
-                <Button
-                  variant="link"
-                  className="font-mono"
-                  onClick={() => navigate(`/sales/return/view/${encodeURIComponent(encryptData(r._id))}`)}
-                >
-                  {r.returnNumber}
-                </Button>
-                {' '}· {formatDate(r.returnDate)} · {r.status === 'draft' ? 'Draft' : 'Approved'} · {inr(r.totalAmount)}
-                {' — '}
-                {(r.lineItems || []).map((l) => `${l.productName} × ${l.qty}`).join(', ')}
-              </div>
-            ))}
-          </Alert>
-        )}
-
-        {/* Receipts taken against this invoice */}
-        {receipts.length > 0 && (
-          <Section title="Receipts" description={`${receipts.length} taken against this invoice`}>
-            <LineItemsTable
-              minWidth={620}
-              head={
-                <tr>
-                  <th className={LINE_TH}>Receipt No</th>
-                  <th className={LINE_TH}>Date</th>
-                  <th className={LINE_TH}>Mode</th>
-                  <th className={LINE_TH}>Reference</th>
-                  <th className={`${LINE_TH} text-right`}>Amount</th>
-                  <th className={`${LINE_TH} text-right`}>Actions</th>
-                </tr>
-              }
-            >
-              {receipts.map((r) => (
-                <LineRow key={r._id}>
-                  <td className={`${LINE_TD} font-mono font-semibold`}>{r.receiptNumber}</td>
-                  <td className={LINE_TD}>{formatDate(r.paymentDate)}</td>
-                  <td className={LINE_TD}>{PAYMENT_METHOD_LABELS[r.paymentMethod] || r.paymentMethod}</td>
-                  <td className={`${LINE_TD} text-ink-muted`}>{r.reference || '—'}</td>
-                  <td className={`${LINE_TD} text-right font-semibold tabular-nums`}>{inr(r.amount)}</td>
-                  <td className={`${LINE_TD} py-2`}>
-                    <div className="flex items-center justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        title="Print receipt"
-                        aria-label="Print receipt"
-                        onClick={() => handlePrintReceipt(r)}
-                        loading={receiptBusy === r._id}
-                      >
-                        <Printer />
-                      </Button>
-                      {canDeleteReceipt && (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          title="Delete receipt"
-                          aria-label="Delete receipt"
-                          className="text-danger hover:text-danger"
-                          onClick={() => setDeleteReceipt(r)}
-                        >
-                          <Trash2 />
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </LineRow>
-              ))}
-            </LineItemsTable>
-          </Section>
-        )}
-
-        <ServiceProductsPanel
-          invoice={currentInvoice}
-          canEdit={canEditDraft}
-          canReturn={canStartReturn && canReturn}
-          onReturn={(line) => navigate('/sales/return/create', { state: { invoiceId: currentInvoice._id, lineIndex: currentInvoice.lineItems.indexOf(line) } })}
-          onSaved={(message) => {
-            showToast(message);
-            dispatch(getSalesInvoiceById(id));
-          }}
-          onError={(message) => showToast(message, 'danger')}
+          }
         />
 
-        {/* The invoice, in the design chosen in Sales → Invoice Layout */}
-        <Section
-          title="Invoice"
-          description="As your customer sees it"
-          actions={<Button variant="secondary" size="sm" startIcon={<FileText />} onClick={() => setShowFullDetails(true)}>View Full Details</Button>}
-        >
-          <div className="overflow-x-auto rounded-control bg-fill p-3 sm:p-6">
-            <div className="mx-auto bg-white shadow-card" style={{ width: printWidth(currentInvoice.print?.layout?.theme) }}>
-              {printDoc && <InvoiceDocument layout={currentInvoice.print?.layout || {}} doc={printDoc} />}
-            </div>
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          {/* Left: notes, service products, and the invoice exactly as printed */}
+          <div className="flex min-w-0 flex-col gap-4">
+            {!windowOpen && ['unpaid', 'partially_paid', 'paid'].includes(currentInvoice.status) && currentInvoice.returnWindowEndsAt && (
+              <Alert tone="neutral">
+                Return window closed on {formatDate(currentInvoice.returnWindowEndsAt)}. Issue a credit note for any correction.
+              </Alert>
+            )}
+
+            {(currentInvoice.customFields || []).length > 0 && (
+              <Alert tone="neutral" title="Bill details">
+                {currentInvoice.customFields.map((f) => <div key={f.key}><b>{f.label}:</b> {formatFieldValue(f.value)}</div>)}
+              </Alert>
+            )}
+
+            {/* Older service lines (not split on the bill); newer ones show in "Products used in services" */}
+            {(currentInvoice.lineItems || []).some((l) => l.consumedItems?.length > 0 && !l.includedOnBill) && (
+              <Alert tone="neutral" title="Goods used in services (not on the bill)">
+                {currentInvoice.lineItems.filter((l) => l.consumedItems?.length > 0 && !l.includedOnBill).map((l, i) => (
+                  <div key={i}>
+                    <b>{l.productName}:</b>{' '}
+                    {l.consumedItems.map((e) => `${e.productName} ${e.qty} ${e.unit}${e.shortQty > 0 ? ` (${e.shortQty} short)` : ''}`).join(', ')}
+                  </div>
+                ))}
+              </Alert>
+            )}
+
+            {currentInvoice.voidReason && (
+              <Alert tone="danger" title="Void reason">{currentInvoice.voidReason}</Alert>
+            )}
+
+            {invoiceReturns.length > 0 && (
+              <Alert tone="warning" title="Product returned">
+                {invoiceReturns.map((r) => (
+                  <div key={r._id}>
+                    <Button
+                      variant="link"
+                      className="font-mono"
+                      onClick={() => navigate(`/sales/return/view/${encodeURIComponent(encryptData(r._id))}`)}
+                    >
+                      {r.returnNumber}
+                    </Button>
+                    {' '}· {formatDate(r.returnDate)} · {r.status === 'draft' ? 'Draft' : 'Approved'} · {inr(r.totalAmount)}
+                    {' — '}
+                    {(r.lineItems || []).map((l) => `${l.productName} × ${l.qty}`).join(', ')}
+                  </div>
+                ))}
+              </Alert>
+            )}
+
+            <ServiceProductsPanel
+              invoice={currentInvoice}
+              canEdit={canEditDraft}
+              canReturn={canStartReturn && canReturn}
+              onReturn={(line) => navigate('/sales/return/create', { state: { invoiceId: currentInvoice._id, lineIndex: currentInvoice.lineItems.indexOf(line) } })}
+              onSaved={(message) => {
+                showToast(message);
+                dispatch(getSalesInvoiceById(id));
+              }}
+              onError={(message) => showToast(message, 'danger')}
+            />
+
+            {/* The invoice, in the design chosen in Sales → Invoice Layout, shrunk to fit */}
+            <Section
+              title="Invoice"
+              description="As your customer sees it"
+              actions={<Button variant="secondary" size="sm" startIcon={<FileText />} onClick={() => setShowFullDetails(true)}>View Full Details</Button>}
+            >
+              <div className="rounded-control bg-fill p-3 sm:p-5">
+                <FitWidth width={printWidth(currentInvoice.print?.layout?.theme)}>
+                  {printDoc && <InvoiceDocument layout={currentInvoice.print?.layout || {}} doc={printDoc} />}
+                </FitWidth>
+              </div>
+            </Section>
           </div>
-        </Section>
-      </DocumentLayout>
+
+          {/* Right: money and history */}
+          <aside className="flex flex-col gap-4 xl:sticky xl:top-4">
+            <PaymentCard invoice={currentInvoice} onReceive={canPay && canTakeReceipt ? handleMarkPaidClick : undefined} />
+            <ReceiptsCard
+              receipts={receipts}
+              onPrint={handlePrintReceipt}
+              onDelete={canDeleteReceipt ? setDeleteReceipt : undefined}
+              busyId={receiptBusy}
+              onAdd={canPay && canTakeReceipt ? handleMarkPaidClick : undefined}
+            />
+            <CustomerCard invoice={currentInvoice} onLedger={openLedger} />
+            <ActivityCard invoice={currentInvoice} />
+          </aside>
+        </div>
+      </div>
 
       <InvoiceFullDetails open={showFullDetails} onClose={() => setShowFullDetails(false)} invoice={currentInvoice} />
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Button, Input, Modal, Section, SkeletonRows } from '@/components/ui';
 import { formatDate } from '@/utility/dateTiming';
@@ -45,18 +45,21 @@ function Visit({ visit, onAddService }) {
   );
 }
 
-/** Loads a page of a customer's visits; waits a moment after the vehicle number is typed. */
+/** Loads a page of a customer's visits; waits a moment after the vehicle number is typed (not on the first load). */
 function useHistory(customerId, { groupValue = '', limit, page = 1 }) {
   const [state, setState] = useState({ loading: true, data: null });
+  const lastGroup = useRef(groupValue);
   useEffect(() => {
     if (!customerId) return undefined;
     let alive = true;
+    const typed = groupValue !== lastGroup.current; // the filter changed (typing); paging loads at once
+    lastGroup.current = groupValue;
     const timer = setTimeout(() => {
       setState((s) => ({ ...s, loading: true }));
       getCustomerHistoryApi(customerId, { limit, page, groupValue: groupValue || undefined })
         .then((data) => alive && setState({ loading: false, data }))
         .catch(() => alive && setState({ loading: false, data: { items: [], total: 0 } }));
-    }, 350);
+    }, typed ? 350 : 0);
     return () => {
       alive = false;
       clearTimeout(timer);

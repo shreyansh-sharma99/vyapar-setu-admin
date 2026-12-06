@@ -186,7 +186,7 @@ export default function ProductSearchPicker({
     <div
       ref={dropdownRef}
       style={dropdownStyle}
-      className="overflow-auto rounded-control border border-line bg-surface text-ink shadow-[0_12px_32px_-8px_rgba(30,27,75,0.25)]"
+      className="overflow-auto rounded-control border border-line bg-surface text-ink shadow-[0_12px_32px_-8px_rgba(31,29,26,0.25)]"
     >
       {notice && (
         <div className="border-b border-line bg-warning-soft px-3 py-2 text-xs font-medium text-warning">

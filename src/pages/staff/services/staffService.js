@@ -1,6 +1,12 @@
 import apiClient from '@/utility/Http';
 
 /** GET /staff/permissions → { modules: [{ key, label, levels }], levels: ["view","create","update","delete"] } */
+/** GET /staff/form-options?include=permissions,roles,designations → { permissions, roles, designations } */
+export const getStaffFormOptionsApi = async (include) => {
+  const response = await apiClient.get('/staff/form-options', { params: include ? { include } : undefined });
+  return response.data;
+};
+
 export const getStaffPermissionCatalogApi = async () => {
   const response = await apiClient.get('/staff/permissions');
   return response.data;

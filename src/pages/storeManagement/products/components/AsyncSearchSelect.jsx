@@ -133,7 +133,7 @@ export default function AsyncSearchSelect({
         <div
           role="listbox"
           ref={listRef}
-          className="absolute left-0 right-0 top-[calc(100%+4px)] z-[1000] max-h-64 overflow-auto rounded-control border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.25)]"
+          className="absolute left-0 right-0 top-[calc(100%+4px)] z-[1000] max-h-64 overflow-auto rounded-control border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgba(31,29,26,0.25)]"
         >
           {results.failed ? (
             <div className="px-3 py-2.5 text-sm text-danger">Could not load results. Try again.</div>

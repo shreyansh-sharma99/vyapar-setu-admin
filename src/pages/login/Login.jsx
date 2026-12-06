@@ -96,7 +96,7 @@ export default function Login() {
                         rounded-t-[2rem] sm:rounded-[2rem]
                         bg-surface/95 lg:bg-surface/80 lg:backdrop-blur-xl
                         border border-line
-                        shadow-[0_-12px_40px_rgba(79,70,229,0.12)] lg:shadow-[0_30px_80px_rgba(30,27,75,0.25)]
+                        shadow-[0_-12px_40px_rgba(217,115,26,0.12)] lg:shadow-[0_30px_80px_rgba(31,29,26,0.25)]
                         px-6 py-8 sm:px-10 sm:py-10"
                 >
                     <div className="mx-auto w-full max-w-[380px]">

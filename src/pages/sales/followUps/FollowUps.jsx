@@ -9,7 +9,7 @@ import { isOwner } from '@/utility/shopPermissions';
 import { formatDate } from '@/utility/dateTiming';
 import { encryptData } from '@/utility/crypto';
 import {
-  getFollowUpSettingsApi, getFollowUpsApi, getFollowUpSummaryApi, saveFollowUpSettingsApi, updateFollowUpApi,
+  getFollowUpSettingsApi, getFollowUpsApi, saveFollowUpSettingsApi, updateFollowUpApi,
 } from './services/followUpService';
 
 const PAGE = 20;
@@ -156,11 +156,12 @@ export default function FollowUps() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([getFollowUpsApi({ range, search: query || undefined, page, limit: PAGE }), getFollowUpSummaryApi()])
-      .then(([list, summary]) => {
+    // one call: the page of follow-ups and the tab counts (list.counts)
+    getFollowUpsApi({ range, search: query || undefined, page, limit: PAGE })
+      .then((list) => {
         if (!alive) return;
         setData(list);
-        setCounts(summary);
+        setCounts(list?.counts || null);
       })
       .catch(() => alive && toast.error('Could not load the follow-ups.'));
     return () => {

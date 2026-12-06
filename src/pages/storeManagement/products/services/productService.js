@@ -5,8 +5,9 @@ export const getProductsApi = async (params) => {
   return response.data;
 };
 
-export const getProductByIdApi = async (productId) => {
-  const response = await apiClient.get(`/products/${productId}`);
+/** GET /products/:id — include: 'taxRates' also returns the GST master rows as data.taxRates */
+export const getProductByIdApi = async (productId, include) => {
+  const response = await apiClient.get(`/products/${productId}`, include ? { params: { include } } : undefined);
   return response.data;
 };
 

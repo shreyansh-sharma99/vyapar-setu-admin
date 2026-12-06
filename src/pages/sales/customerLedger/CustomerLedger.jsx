@@ -6,9 +6,10 @@ import { ArrowLeft, Calendar, FileText, ArrowUpRight, ArrowDownLeft, TrendingUp,
 import { formatDate } from '@/utility/dateTiming';
 import { encryptData, decryptData } from '@/utility/crypto';
 import {
-  Badge, Button, Card, DataTable, DatePicker, EmptyState, Field, FormGrid, PageHeader, Select, StatCard,
+  Badge, Button, Card, DataTable, DatePicker, EmptyState, Field, FormGrid, PageHeader, StatCard,
 } from '@/components/ui';
-import { getCustomers } from '@/pages/customer/services/customerSlice';
+import AsyncSelect from '@/pages/purchase/components/AsyncSelect';
+import { lookupCustomersApi } from '../services/productLookupService';
 import {
   getCustomerLedger,
   getCustomerLedgerStats,
@@ -44,7 +45,6 @@ export default function CustomerLedger() {
   const navigate = useNavigate();
 
   // Redux Selectors
-  const { customers, loading: customersLoading } = useSelector((state) => state.customer);
   const { ledgerEntries, stats, meta, loading } = useSelector((state) => state.customerLedger);
 
   // Local state for filters and pagination
@@ -56,7 +56,6 @@ export default function CustomerLedger() {
 
   // Load customers on mount
   useEffect(() => {
-    dispatch(getCustomers({ page: 1, limit: 1000 }));
     return () => {
       dispatch(clearLedgerData());
     };
@@ -70,20 +69,27 @@ export default function CustomerLedger() {
       if (dateTo) params.dateTo = dateTo;
       if (searchTerm.trim()) params.search = searchTerm.trim();
       dispatch(getCustomerLedger({ customerId, params }));
-      dispatch(getCustomerLedgerStats(customerId));
     } else {
       dispatch(clearLedgerData());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, customerId, currentPage, pageSize, dateFrom, dateTo]);
 
-  // Build options for Customer select dropdown
-  const customerOptions = useMemo(() => {
-    return customers.map((c) => ({
+  // The balance cards (and the customer's name) — only when the customer changes, not on every page
+  useEffect(() => {
+    if (customerId) dispatch(getCustomerLedgerStats(customerId));
+  }, [dispatch, customerId]);
+
+  // Customer picker: search as you type (GET /lookups/customers), not the whole customer list
+  const loadCustomerOptions = async (q) => {
+    const rows = await lookupCustomersApi(q || '');
+    return rows.map((c) => ({
       value: c._id,
-      label: `${c.firstName} ${c.lastName}`.trim() + (c.phone ? ` (${c.phone})` : ''),
+      label: `${c.firstName || ''} ${c.lastName || ''}`.trim() + (c.phone ? ` (${c.phone})` : ''),
     }));
-  }, [customers]);
+  };
+
+  // Build options for Customer select dropdown
 
   const ledgerStats = useMemo(() => {
     if (!stats) return [];
@@ -139,7 +145,8 @@ export default function CustomerLedger() {
   };
 
   // Opened from a customer row: show whose ledger it is instead of the picker.
-  const selectedCustomer = customerId ? customers.find((c) => String(c._id) === String(customerId)) : null;
+  // named by the stats call (stats.customer)
+  const selectedCustomer = customerId && stats?.customer && String(stats.customer._id) === String(customerId) ? stats.customer : null;
   const customerLabel = selectedCustomer ? `${selectedCustomer.firstName || ''} ${selectedCustomer.lastName || ''}`.trim() : '';
 
   const handleResetFilters = () => {
@@ -231,12 +238,11 @@ export default function CustomerLedger() {
         <FormGrid cols={4} className="items-end">
           {!customerId && (
             <Field label="Select Customer" className="md:col-span-2">
-              <Select
-                options={customerOptions}
-                value=""
-                onChange={handleCustomerChange}
-                placeholder="Search and select customer..."
-                loading={customersLoading}
+              <AsyncSelect
+                value={null}
+                onChange={(opt) => opt && handleCustomerChange(opt.value)}
+                loadOptions={loadCustomerOptions}
+                placeholder="Search customer by name or phone..."
               />
             </Field>
           )}

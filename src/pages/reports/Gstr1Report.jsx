@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 import { PieChart, IndianRupee, Landmark, Calculator, FileText, Download, FileSpreadsheet, FileJson, AlertTriangle } from 'lucide-react';
 import { Alert, Badge, Button, DataTable, PageHeader, Segmented, toast } from '@/components/ui';
-import { downloadGstr1Api, getGstChecksApi, getGstPeriodsApi, getGstr1TableApi } from './services/reportService';
+import { downloadGstr1Api, getGstr1TableApi } from './services/reportService';
 import { getGstr1 } from './services/reportSlice';
 import { DateFilterBar, StatRow } from './components/ReportBits';
 
@@ -124,26 +124,19 @@ export default function Gstr1Report() {
 
   const { gstr1 } = useSelector((state) => ({ gstr1: state.reports.gstr1 }));
 
+  // Both come with the summary call (withChecks=true), not as calls of their own:
   // problems the portal would reject, for the same dates
-  const [checks, setChecks] = useState(null);
+  const checks = gstr1?.checks || null;
   const [showChecks, setShowChecks] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    getGstChecksApi(range).then((d) => alive && setChecks(d)).catch(() => alive && setChecks(null));
-    return () => { alive = false; };
-  }, [range]);
   // quarterly (QRMP) shops also file IFF for B2B in months 1–2
-  const [frequency, setFrequency] = useState('monthly');
-  useEffect(() => {
-    getGstPeriodsApi({}).then((d) => setFrequency(d?.frequency || 'monthly')).catch(() => {});
-  }, []);
+  const frequency = gstr1?.frequency || 'monthly';
 
   const fetchReport = (from = dateFrom, to = dateTo) => {
     const params = {};
     if (from) params.dateFrom = from;
     if (to) params.dateTo = to;
     setSearchParams(params);
-    dispatch(getGstr1(params));
+    dispatch(getGstr1({ ...params, withChecks: true }));
   };
 
   useEffect(() => {

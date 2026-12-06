@@ -5,7 +5,7 @@ import {
   Plus, Eye, Edit2, Check, X, Trash2, Undo2, FileText, CheckCircle2, XCircle
 } from 'lucide-react';
 import { encryptData } from '@/utility/crypto';
-import { formatDateWithTiming } from '@/utility/dateTiming';
+import { formatDocDate } from '@/utility/dateTiming';
 import {
   Avatar, Button, ConfirmDialog, DataTable, PageHeader, StatCard, ToastStack,
 } from '@/components/ui';
@@ -130,7 +130,7 @@ export default function SalesReturnList() {
   // ─── Table columns ───
   const columns = [
     { key: 'returnNumber', header: 'Return #', type: 'mono', sortable: true, mobile: 'title', cellClassName: 'font-semibold' },
-    { key: 'returnDate', header: 'Date', sortable: true, render: (item) => formatDateWithTiming(item.returnDate) },
+    { key: 'returnDate', header: 'Date', sortable: true, render: (item) => formatDocDate(item.returnDate, item.createdAt) },
     {
       key: 'customer',
       header: 'Customer',

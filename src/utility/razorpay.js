@@ -30,7 +30,7 @@ export const payWithRazorpay = async ({ keyId, orderId, subscriptionId, amount, 
       name,
       description,
       prefill,
-      theme: { color: '#4f46e5' },
+      theme: { color: '#d9731a' },
       handler: (r) => resolve({
         razorpayOrderId: r.razorpay_order_id,
         razorpayPaymentId: r.razorpay_payment_id,

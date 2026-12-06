@@ -7,7 +7,6 @@ import { clearSettingsToast } from '../../pages/settings/services/settingsSlice'
 import { Avatar, Badge, Button, DropdownMenu, ToastStack } from '@/components/ui';
 import SettingsModal from '../../pages/settings/components/SettingsModal';
 import { isOwner } from '@/utility/shopPermissions';
-import BusinessSwitcher from '@/components/business/BusinessSwitcher';
 
 export default function Header({
   sidebarOpen, setSidebarOpen,
@@ -88,19 +87,14 @@ export default function Header({
   );
 
   return (
-    <header className="sticky top-0 z-40 w-full shrink-0 bg-page/85 px-3 pb-2 pt-3 backdrop-blur-md transition-colors duration-300 print:hidden md:px-5">
-      <div className="relative flex h-16 items-center gap-3 rounded-card bg-surface px-3 shadow-card">
+    <header className="sticky top-0 z-40 w-full shrink-0 border-b border-line bg-surface transition-colors duration-300 print:hidden">
+      <div className="relative flex h-12 items-center gap-3 px-3 md:px-4">
 
-        {/* ── Left: menu ── */}
-        <div className="flex items-center gap-2 md:mr-auto">
-          <Button variant="secondary" size="icon" onClick={handleHamburger} aria-label="Toggle sidebar">
+        {/* ── Left: menu (phones; on desktop the side menu has its own collapse button) ── */}
+        <div className="mr-auto flex items-center gap-2">
+          <Button variant="secondary" size="icon" onClick={handleHamburger} aria-label="Toggle sidebar" className="lg:hidden">
             <Menu />
           </Button>
-        </div>
-
-        {/* Business switcher: next to the menu on phones (the centre holds the wordmark), right side from md */}
-        <div className="mr-auto flex items-center md:mr-0">
-          <BusinessSwitcher />
         </div>
 
         {/* ── Centre: wordmark, always ── */}
@@ -109,8 +103,8 @@ export default function Header({
           aria-label="ecnbiz home"
           className="absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 select-none items-baseline leading-none"
         >
-          <span className="text-2xl font-extrabold tracking-tight text-brand-ink md:text-[28px]">ecn</span>
-          <span className="text-2xl font-extrabold tracking-tight text-highlight md:text-[28px]">biz</span>
+          <span className="text-xl font-bold tracking-tight text-ink md:text-[22px]">ecn</span>
+          <span className="text-xl font-bold tracking-tight text-highlight md:text-[22px]">biz</span>
         </a>
 
         {/* ── Right: actions ── */}

@@ -1,14 +1,13 @@
 /* Cascade order: Tailwind base < CoreUI (component styles only, utilities stripped) < our resets < Tailwind components/utilities. */
 @layer theme, base, coreui, reset, components, utilities;
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
 @import "./styles/coreui-base.css" layer(coreui);
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 body {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
   /* page token behind every route, so switching pages or themes never flashes white */
   background-color: var(--ui-page);
   color: var(--ui-ink);
@@ -16,9 +15,9 @@ body {
 
 /* ── Tailwind v4: map semantic tokens to CSS variables ── */
 @theme {
-  --font-sans: 'Outfit', sans-serif;
+  --font-sans: 'IBM Plex Sans', 'Segoe UI', sans-serif;
   /* document numbers and GSTIN only; money uses tabular-nums */
-  --font-mono: 'Geist Mono', ui-monospace, Consolas, monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
   --radius-md: 0.5rem;
 
   /* ── Soft UI tokens → Tailwind classes (bg-surface, text-ink, bg-brand, rounded-card …).
@@ -53,82 +52,82 @@ body {
   --color-info-soft: var(--ui-info-soft);
   --color-neutral: var(--ui-neutral);
   --color-neutral-soft: var(--ui-neutral-soft);
-  --radius-card: 20px;
-  --radius-control: 12px;
-  --radius-chip: 999px;
+  --radius-card: 6px;
+  --radius-control: 4px;
+  --radius-chip: 4px;
   --shadow-card: var(--ui-shadow);
 }
 
 :root {
   /* ── Soft UI tokens (light). One source for every colour; .dark redefines them. ── */
-  --ui-page: #f3f4fa;
-  --ui-surface: #ffffff;
-  --ui-fill: #f5f6fb;
-  --ui-fill-2: #f8f8fc;
-  --ui-line: #ececf4;
-  --ui-line-strong: #dcdeeb;
-  --ui-ink: #1c1d3b;
-  --ui-ink-muted: #6b6d92;
-  --ui-ink-subtle: #8b8db0;
-  --ui-primary: #4f46e5;
-  --ui-primary-hover: #4338ca;
-  --ui-primary-soft: #eef0ff;
-  --ui-primary-ink: #4f46e5;
-  --ui-accent: #f97316;
-  --ui-accent-soft: #fff7ed;
-  --ui-nav: #1e1b4b;
-  --ui-nav-ink: #c7c9f0;
-  --ui-nav-active: #ffffff;
-  --ui-nav-active-ink: #1e1b4b;
-  --ui-nav-danger: #fda4af;
-  --ui-success: #15803d;
-  --ui-success-soft: #dcfce7;
-  --ui-warning: #b45309;
-  --ui-warning-soft: #fef3c7;
-  --ui-danger: #be123c;
-  --ui-danger-soft: #ffe4e6;
-  --ui-info: #1d4ed8;
-  --ui-info-soft: #dbeafe;
-  --ui-neutral: #64748b;
-  --ui-neutral-soft: #f1f5f9;
-  --ui-ring: rgba(99, 102, 241, 0.14);
-  --ui-shadow: 0 1px 2px rgba(30, 27, 75, 0.05);
+  --ui-page: #f4f2ed;
+  --ui-surface: #fffefb;
+  --ui-fill: #f3f0e9;
+  --ui-fill-2: #f8f6f1;
+  --ui-line: #e3ded3;
+  --ui-line-strong: #cfc8b9;
+  --ui-ink: #23211d;
+  --ui-ink-muted: #57524a;
+  --ui-ink-subtle: #8b8478;
+  --ui-primary: #2b2925;
+  --ui-primary-hover: #3d3a34;
+  --ui-primary-soft: #fbe9d5;
+  --ui-primary-ink: #9a4f0c;
+  --ui-accent: #d9731a;
+  --ui-accent-soft: #fdf0d8;
+  --ui-nav: #1f1d1a;
+  --ui-nav-ink: #c9c2b5;
+  --ui-nav-active: #34302a;
+  --ui-nav-active-ink: #ffffff;
+  --ui-nav-danger: #f0a58f;
+  --ui-success: #3d6b2c;
+  --ui-success-soft: #e6efdc;
+  --ui-warning: #a3620b;
+  --ui-warning-soft: #fbecd3;
+  --ui-danger: #b23a1e;
+  --ui-danger-soft: #f8e1d9;
+  --ui-info: #2c6e6a;
+  --ui-info-soft: #dcecea;
+  --ui-neutral: #78716a;
+  --ui-neutral-soft: #efebe4;
+  --ui-ring: rgba(217, 115, 26, 0.22);
+  --ui-shadow: 0 0 0 1px #e3ded3;
 }
 
 .dark {
   /* ── Soft UI tokens (dark) ── */
-  --ui-page: #0b0d1a;
-  --ui-surface: #141729;
-  --ui-fill: #1b1f36;
-  --ui-fill-2: #181b30;
-  --ui-line: #262a45;
-  --ui-line-strong: #343a5c;
-  --ui-ink: #eceefe;
-  --ui-ink-muted: #a3a6c8;
-  --ui-ink-subtle: #7c80a6;
-  --ui-primary: #6366f1;
-  --ui-primary-hover: #818cf8;
-  --ui-primary-soft: rgba(129, 140, 248, 0.14);
-  --ui-primary-ink: #a5b4fc;
-  --ui-accent: #fb923c;
-  --ui-accent-soft: rgba(251, 146, 60, 0.14);
-  --ui-nav: #121433;
-  --ui-nav-ink: #b9bce6;
-  --ui-nav-active: #6366f1;
+  --ui-page: #141310;
+  --ui-surface: #1c1a17;
+  --ui-fill: #25221e;
+  --ui-fill-2: #201e1a;
+  --ui-line: #302c27;
+  --ui-line-strong: #3f3a33;
+  --ui-ink: #ece7de;
+  --ui-ink-muted: #b9b1a4;
+  --ui-ink-subtle: #8a8276;
+  --ui-primary: #c8651a;
+  --ui-primary-hover: #d9731a;
+  --ui-primary-soft: rgba(217, 115, 26, 0.16);
+  --ui-primary-ink: #f0a560;
+  --ui-accent: #e8873a;
+  --ui-accent-soft: rgba(232, 135, 58, 0.14);
+  --ui-nav: #0f0e0c;
+  --ui-nav-ink: #a9a296;
+  --ui-nav-active: #2a2722;
   --ui-nav-active-ink: #ffffff;
-  --ui-nav-danger: #fda4af;
-  --ui-success: #4ade80;
-  --ui-success-soft: rgba(74, 222, 128, 0.12);
-  --ui-warning: #fbbf24;
-  --ui-warning-soft: rgba(251, 191, 36, 0.12);
-  --ui-danger: #fb7185;
-  --ui-danger-soft: rgba(251, 113, 133, 0.12);
-  --ui-info: #60a5fa;
-  --ui-info-soft: rgba(96, 165, 250, 0.12);
-  --ui-neutral: #94a3b8;
-  --ui-neutral-soft: rgba(148, 163, 184, 0.12);
-  --ui-ring: rgba(129, 140, 248, 0.25);
-  --ui-shadow: 0 0 0 1px #262a45;
+  --ui-nav-danger: #f0a58f;
+  --ui-success: #8cc46f;
+  --ui-success-soft: rgba(140, 196, 111, 0.13);
+  --ui-warning: #e8b04f;
+  --ui-warning-soft: rgba(232, 176, 79, 0.13);
+  --ui-danger: #f08a6e;
+  --ui-danger-soft: rgba(240, 138, 110, 0.13);
+  --ui-info: #6fb7b1;
+  --ui-info-soft: rgba(111, 183, 177, 0.13);
+  --ui-neutral: #a39b8f;
+  --ui-neutral-soft: rgba(163, 155, 143, 0.13);
+  --ui-ring: rgba(232, 135, 58, 0.28);
+  --ui-shadow: 0 0 0 1px #302c27;
 }
 
 /* ============================================
@@ -387,7 +386,7 @@ body {
   0%, 100% {
     opacity: 1;
     transform: scale(1);
-    filter: drop-shadow(0 0 4px var(--color-primary, #6366f1));
+    filter: drop-shadow(0 0 4px var(--ui-accent));
   }
   50% {
     opacity: 0.3;

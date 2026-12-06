@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { QrCode, Trash2 } from 'lucide-react';
-import { AddLineBar, Button, Input, LINE_TF, LineItemsTable, LineRow, Select } from '@/components/ui';
+import { Barcode, Loader2, QrCode, Trash2 } from 'lucide-react';
+import { AddLineBar, Button, Input, LINE_TF, LineItemsTable, LineRow, Select, Tooltip, toast } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import BarcodeScannerModal from '@/components/modal/BarcodeScannerModal';
-import { runBarcodeCheck } from './barcodeCheck';
+import BarcodeSvg from '@/pages/storeManagement/products/components/BarcodeSvg';
+import { generateFreeBarcode, runBarcodeCheck } from './barcodeCheck';
 import AsyncSelect from './AsyncSelect';
 import { productOptionsLoader } from './lookupService';
 import { applyProduct, emptyLine, formatINR, num, round2 } from './helpers';
@@ -21,7 +22,7 @@ const CELL = 'rounded-lg px-2.5 tabular-nums';
  * Amount column that shows amounts with or without GST, with totals in the footer.
  *
  * options:
- *  - bucket:       show the reason column (returns; good / damaged stock is picked by the server)
+ *  - bucket:       returns: show the Stock (good / damaged) and Reason columns
  *  - lockProducts: lines come from another document; products can't be changed / added
  *  - stockIn:      { prices, canUpdatePrices } — lines bring goods into stock (direct bill):
  *                  SP, MRP (required), barcode, expiry, low-stock alert, profit (batch no is automatic)
@@ -36,6 +37,7 @@ export default function PurchaseLineEditor({ lines, onChange, options = {}, subm
   };
   const [mode, setMode] = useState('incl');
   const [scanKey, setScanKey] = useState(null); // line whose barcode is being scanned
+  const [genKey, setGenKey] = useState(null); // line whose barcode is being generated
   const factorOf = (l) => l.units.find((u) => u.unit === l.unit)?.factor || 1;
   const loader = productOptionsLoader();
 
@@ -64,6 +66,20 @@ export default function PurchaseLineEditor({ lines, onChange, options = {}, subm
     const res = await runBarcodeCheck(value, line.productId);
     onChange((prev) => prev.map((l) => (l.key === line.key && String(l.barcode || '').trim() === res.code ? { ...l, barcodeCheck: res } : l)));
   };
+  // A new in-store EAN-13 the server says is free; drawn below the field with JsBarcode.
+  const generateBarcode = async (line) => {
+    setGenKey(line.key);
+    try {
+      const res = await generateFreeBarcode(line.productId, lines.filter((l) => l.key !== line.key).map((l) => l.barcode));
+      if (!res) {
+        toast.error('Could not make a free barcode. Please try again.');
+        return;
+      }
+      onChange((prev) => prev.map((l) => (l.key === line.key ? { ...l, barcode: res.code, barcodeCheck: res, barcodeAuto: res.code } : l)));
+    } finally {
+      setGenKey(null);
+    }
+  };
   const codeProblems = stockIn ? barcodeProblems(lines) : {};
 
   const remove = (key) => {
@@ -85,7 +101,7 @@ export default function PurchaseLineEditor({ lines, onChange, options = {}, subm
     return { line, has, tax, costIncl, value, info, sp, mrp, pieces, profit };
   });
   const totals = sumRows(rows.filter((r) => r.has).map((r) => ({ qty: r.line.qty, ...r.value, profit: r.profit ? r.profit.perUnit * r.pieces : null })));
-  const middleCols = 3 + (stockIn ? 5 : 0) + (bucket ? 1 : 0);
+  const middleCols = 3 + (stockIn ? 5 : 0) + (bucket ? 2 : 0);
 
   return (
     <div className="flex flex-col gap-3">
@@ -103,11 +119,12 @@ export default function PurchaseLineEditor({ lines, onChange, options = {}, subm
                 <>
                   <th className={`${TH} min-w-[130px]`}>SP for this batch (₹)</th>
                   <th className={`${TH} min-w-[120px]`}>MRP (₹) {req}</th>
-                  <th className={`${TH} min-w-[180px]`}>Barcode</th>
+                  <th className={`${TH} min-w-[250px]`}>Barcode</th>
                   <th className={`${TH} min-w-[150px]`}>Expiry date</th>
                   <th className={`${TH} min-w-[110px]`}>Low stock alert</th>
                 </>
               )}
+              {bucket && <th className={`${TH} min-w-[150px]`}>Stock</th>}
               {bucket && <th className={`${TH} w-44`}>Reason</th>}
               {stockIn && <th className={`${TH} w-32 text-right`}>Profit</th>}
               <AmountHead className={`${TH} w-40`} mode={mode} onModeChange={setMode} />
@@ -237,12 +254,31 @@ export default function PurchaseLineEditor({ lines, onChange, options = {}, subm
                             className={cn(CELL, line.barcodeLocked && 'opacity-70')}
                           />
                           {has && !svc && !line.barcodeLocked && (
-                            <Button variant="ghost" size="icon-sm" title="Scan barcode" aria-label="Scan barcode" onClick={() => setScanKey(line.key)} className="!size-9 shrink-0 !rounded-lg bg-fill hover:!bg-brand-soft hover:!text-brand-ink">
-                              <QrCode className="w-3.5 h-3.5" />
-                            </Button>
+                            <>
+                              <Button variant="ghost" size="icon-sm" title="Scan barcode" aria-label="Scan barcode" onClick={() => setScanKey(line.key)} className="!size-9 shrink-0 !rounded-lg bg-fill hover:!bg-brand-soft hover:!text-brand-ink">
+                                <QrCode className="w-3.5 h-3.5" />
+                              </Button>
+                              <Tooltip content="Automatic generate barcode" side="bottom">
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label="Automatic generate barcode"
+                                  disabled={genKey === line.key}
+                                  onClick={() => generateBarcode(line)}
+                                  className="!size-9 shrink-0 !rounded-lg bg-fill hover:!bg-brand-soft hover:!text-brand-ink"
+                                >
+                                  {genKey === line.key ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Barcode className="w-3.5 h-3.5" />}
+                                </Button>
+                              </Tooltip>
+                            </>
                           )}
                         </div>
                         {line.barcodeLocked && <div className="text-[10px] text-ink-subtle mt-0.5">Same barcode as the stock on hand</div>}
+                        {line.barcodeAuto && line.barcodeAuto === String(line.barcode || '').trim() && (
+                          <div className="mt-1 h-10 w-full max-w-[170px] rounded-md bg-white px-1.5 py-1" title="New barcode made for these goods">
+                            <BarcodeSvg value={line.barcodeAuto} fontSize={14} />
+                          </div>
+                        )}
                         {codeProblems[line.key] ? (
                           <div className="text-[10px] text-danger mt-0.5">{codeProblems[line.key]}</div>
                         ) : (
@@ -269,6 +305,18 @@ export default function PurchaseLineEditor({ lines, onChange, options = {}, subm
                         />
                       </td>
                     </>
+                  )}
+                  {bucket && (
+                    <td className={TD}>
+                      <Select
+                        size="sm"
+                        searchable={false}
+                        aria-label="Return from stock"
+                        value={line.fromBucket === 'damaged' ? 'damaged' : 'sellable'}
+                        onChange={(fromBucket) => update(line.key, { fromBucket })}
+                        options={[{ value: 'sellable', label: 'Good stock' }, { value: 'damaged', label: 'Damaged stock' }]}
+                      />
+                    </td>
                   )}
                   {bucket && (
                     <td className={TD}>

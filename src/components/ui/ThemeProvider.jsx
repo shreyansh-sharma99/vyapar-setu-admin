@@ -30,7 +30,7 @@ export default function ThemeProvider({ children }) {
       colorTextSecondary: readToken('--ui-ink-muted'),
       colorTextPlaceholder: readToken('--ui-ink-subtle'),
       borderRadius: 12,
-      fontFamily: "'Outfit', sans-serif",
+      fontFamily: "'IBM Plex Sans', 'Segoe UI', sans-serif",
     },
   }), [isDark]);
 

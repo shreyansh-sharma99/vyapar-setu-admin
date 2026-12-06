@@ -3,9 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { ArrowLeft, X } from 'lucide-react';
 import { Button, Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
-import { getCategories } from '../categories/services/categorySlice';
-import { getBrands } from '../brands/services/brandSlice';
-import { getManufacturers } from '../manufacturers/services/manufacturerSlice';
+import { useCatalogOptions } from '@/utility/catalogOptions';
 import { getProductById, updateProduct, resetProductStatus, clearProductToast } from './services/productSlice';
 import { decryptData } from '@/utility/crypto';
 import ProductForm from './components/ProductForm';
@@ -20,20 +18,17 @@ export default function UpdateProduct() {
 
   const id = encryptedId ? decryptData(decodeURIComponent(encryptedId)) : null;
 
-  const { categories, loading: categoriesLoading } = useSelector((state) => state.category);
-  const { brands, loading: brandsLoading } = useSelector((state) => state.brand);
-  const { manufacturers, loading: manufacturersLoading } = useSelector((state) => state.manufacturer);
+  // dropdown names: one shared, cached call (GET /lookups/catalog-options)
+  const { categories, subcategories, brands, manufacturers, loading: optionsLoading } = useCatalogOptions();
   const { currentProduct, loading, error } = useSelector((state) => state.product);
 
   const [loadedId, setLoadedId] = useState(null);
 
   useEffect(() => {
-    dispatch(getCategories());
-    dispatch(getBrands());
-    dispatch(getManufacturers());
     dispatch(resetProductStatus());
     if (id) {
-      dispatch(getProductById(id)).finally(() => setLoadedId(id));
+      // with the GST master rows (data.taxRates), in the same call
+      dispatch(getProductById({ id, include: 'taxRates' })).finally(() => setLoadedId(id));
     }
   }, [dispatch, id]);
 
@@ -51,7 +46,7 @@ export default function UpdateProduct() {
   const productReady = !!currentProduct && String(currentProduct._id) === String(id);
   const label = productReady && currentProduct.itemType === 'service' ? 'Service' : 'Product';
   const isFormLoading =
-    categoriesLoading || brandsLoading || manufacturersLoading || (!!id && loadedId !== id && !productReady);
+    optionsLoading || (!!id && loadedId !== id && !productReady);
 
   return (
     <div className="flex flex-col gap-5">
@@ -90,6 +85,7 @@ export default function UpdateProduct() {
           categories={categories || []}
           brands={brands || []}
           manufacturers={manufacturers || []}
+          subcategoryOptions={subcategories}
           submitting={loading}
           error={error}
           onSubmit={handleSubmit}

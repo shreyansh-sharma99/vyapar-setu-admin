@@ -1,3 +1,4 @@
+import { formatFieldValue } from '@/utility/dateTiming';
 /**
  * The one shape every invoice template draws from.
  * - sampleDoc(): the made-up invoice shown in the Invoice Layout live preview
@@ -141,7 +142,7 @@ export const docFromInvoice = (invoice) => {
   const subtotal = num(invoice?.subtotal) || round2(items.reduce((s, it) => s + it.qty * it.rate, 0));
   const tax = num(invoice?.taxAmount) || sumOf('taxAmt');
   return finish({
-    details: (invoice?.customFields || []).filter((f) => f.printOnBill !== false),
+    details: (invoice?.customFields || []).filter((f) => f.printOnBill !== false).map((f) => ({ ...f, value: formatFieldValue(f.value) })),
     title: 'TAX INVOICE',
     number: invoice?.invoiceNumber || '',
     date: fmtDate(invoice?.invoiceDate),

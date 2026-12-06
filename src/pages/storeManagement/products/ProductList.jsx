@@ -14,8 +14,7 @@ import {
   getProductByBarcode,
   generateBarcodes,
 } from './services/productSlice';
-import { getCategoriesApi } from '../categories/services/categoryService';
-import { getBrandsApi } from '../brands/services/brandService';
+import { useCatalogOptions } from '@/utility/catalogOptions';
 import DeleteModal from '@/components/modal/DeleteModal';
 import BarcodeScannerModal from '@/components/modal/BarcodeScannerModal';
 import ConfirmDialog from './components/ConfirmDialog';
@@ -61,7 +60,8 @@ export default function ProductList({ itemType = 'goods' }) {
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-  const [filterOptions, setFilterOptions] = useState({ categories: [], brands: [] });
+  // Category / brand options for the filters (shared, cached)
+  const filterOptions = useCatalogOptions();
   // Column header sort state; null key = default order (newest first).
   const [sortUi, setSortUi] = useState({ key: null, direction: 'asc' });
 
@@ -87,22 +87,6 @@ export default function ProductList({ itemType = 'goods' }) {
     dispatch(getProducts(queryParams));
   }, [dispatch, queryParams]);
 
-  // Category / brand options for the filters.
-  useEffect(() => {
-    let cancelled = false;
-    Promise.allSettled([getCategoriesApi({ page: 1, limit: 100 }), getBrandsApi({ page: 1, limit: 100 })]).then(
-      ([cats, brands]) => {
-        if (cancelled) return;
-        setFilterOptions({
-          categories: cats.status === 'fulfilled' ? cats.value?.data || [] : [],
-          brands: brands.status === 'fulfilled' ? brands.value?.data || [] : [],
-        });
-      }
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     if (location.state?.message) {

@@ -11,75 +11,36 @@ import {
 } from '@/components/ui';
 import { encryptData } from '@/utility/crypto';
 import { can } from '@/utility/shopPermissions';
-import { getSalesInvoiceSummaryApi, getSalesInvoicesApi } from '@/pages/sales/salesInvoices/services/salesInvoiceService';
-import { getFollowUpSummaryApi } from '@/pages/sales/followUps/services/followUpService';
-import { getPurchaseBillsApi } from '@/pages/purchase/purchaseBills/services/purchaseBillService';
-import { getInventoryApi } from '@/pages/inventory/inventory/services/inventoryService';
+import { getDashboardOverviewApi } from './dashboardService';
 
-/* ── Data (existing GET endpoints only) ───────────────────────────────── */
-
-// Sales that count as money in: drafts and voided / cancelled bills are left out.
-const NOT_A_SALE = ['draft', 'void', 'voided', 'cancelled'];
-const OPEN_STATUSES = ['unpaid', 'partially_paid'];
-
-/** GET /sales-invoices/summary → [{ _id: status, count, totalAmount, paidAmount }] */
-const loadFollowUps = () => getFollowUpSummaryApi();
-
-const loadSummary = async () => {
-  const body = await getSalesInvoiceSummaryApi();
-  const open = (body?.data || []).filter((s) => OPEN_STATUSES.includes(s._id));
-  return {
-    amount: open.reduce((n, s) => n + Math.max(0, Number(s.totalAmount || 0) - Number(s.paidAmount || 0)), 0),
-    count: open.reduce((n, s) => n + Number(s.count || 0), 0),
-  };
-};
-
-/** GET /sales-invoices?dateFrom=today&dateTo=today (no page → every bill of the day) */
-const loadToday = async () => {
-  const today = dayjs().format('YYYY-MM-DD');
-  const body = await getSalesInvoicesApi({ dateFrom: today, dateTo: today });
-  const sales = (body?.data || []).filter((i) => !NOT_A_SALE.includes(i.status));
-  return {
-    amount: sales.reduce((n, i) => n + Number(i.totalAmount || 0), 0),
-    count: sales.length,
-  };
-};
-
-/** GET /sales-invoices?page=1&limit=8 → newest first */
-const loadRecent = async () => {
-  const body = await getSalesInvoicesApi({ page: 1, limit: 8 });
-  return body?.data || [];
-};
-
-/** GET /inventory?stockStatus=low → stats { lowStock, outOfStock } + the 5 lowest items */
-const loadStock = async () => {
-  const body = await getInventoryApi({ stockStatus: 'low', sort: 'qty', order: 'asc', page: 1, limit: 5 });
-  return { stats: body?.stats || {}, items: body?.data || [] };
-};
-
-/** GET /purchase-bills?page=1&limit=1 → stats { due, overdue } over all bills */
-const loadBills = async () => {
-  const body = await getPurchaseBillsApi({ page: 1, limit: 1 });
-  return body?.stats || {};
-};
+/* ── Data: GET /dashboard/overview — every block in one call ──────────── */
 
 const errorText = (err) => err?.response?.data?.message || err?.message || 'Check your connection and try again.';
 
-/** Loads one dashboard block on its own, so one failing call does not break the others. */
-function useBlock(loader, enabled) {
-  const [state, setState] = useState({ loading: enabled, data: null, error: null, run: 0 });
+/**
+ * Loads the dashboard once (only when the role can see some block) and hands each block
+ * { loading, data, error, retry }, so one failing block does not break the others.
+ */
+function useOverview(enabled) {
+  const [state, setState] = useState({ loading: enabled, data: {}, errors: {}, error: null, run: 0 });
   useEffect(() => {
     if (!enabled) return undefined;
     let live = true;
-    loader()
-      .then((data) => live && setState((s) => ({ ...s, loading: false, data, error: null })))
+    getDashboardOverviewApi(dayjs().format('YYYY-MM-DD'))
+      .then(({ data, errors }) => live && setState((s) => ({ ...s, loading: false, data, errors, error: null })))
       .catch((err) => live && setState((s) => ({ ...s, loading: false, error: errorText(err) })));
     return () => {
       live = false;
     };
-  }, [loader, enabled, state.run]);
+  }, [enabled, state.run]);
   const retry = () => setState((s) => ({ ...s, loading: true, error: null, run: s.run + 1 }));
-  return { ...state, retry };
+  const block = (key) => ({
+    loading: state.loading,
+    data: state.data[key] ?? null,
+    error: state.error || state.errors[key] || null,
+    retry,
+  });
+  return block;
 }
 
 /* ── Formatting ───────────────────────────────────────────────────────── */
@@ -130,12 +91,13 @@ export default function Dashboard() {
   const canInventory = can(user, 'inventory');
   const canPurchase = can(user, 'purchase');
 
-  const summary = useBlock(loadSummary, canSales);
-  const today = useBlock(loadToday, canSales);
-  const recent = useBlock(loadRecent, canSales);
-  const stock = useBlock(loadStock, canInventory);
-  const bills = useBlock(loadBills, canPurchase);
-  const followUps = useBlock(loadFollowUps, canSales);
+  const block = useOverview(canSales || canInventory || canPurchase);
+  const summary = block('collect');
+  const today = block('today');
+  const recent = block('recent');
+  const stock = block('stock');
+  const bills = block('bills');
+  const followUps = block('followUps');
   const dueToday = Number(followUps.data?.today || 0);
   const lateCount = Number(followUps.data?.overdue || 0);
 
@@ -348,7 +310,7 @@ export default function Dashboard() {
                     title="Couldn't load stock"
                     action={<Button size="sm" variant="secondary" onClick={stock.retry}>Retry</Button>}
                   />
-                ) : stock.data.items.length === 0 ? (
+                ) : !stock.data?.items?.length ? (
                   <p className="m-0 py-4 text-center text-sm text-ink-muted">All items are above their reorder level.</p>
                 ) : (
                   <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">

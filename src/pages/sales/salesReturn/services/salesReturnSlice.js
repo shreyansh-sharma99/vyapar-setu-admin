@@ -118,6 +118,7 @@ const salesReturnSlice = createSlice({
         state.loading = false;
         state.salesReturns = action.payload.data || [];
         state.meta = action.payload.meta || initialState.meta;
+        state.summary = action.payload.summary || [];
       })
       .addCase(getSalesReturns.rejected, (state, action) => {
         state.loading = false;

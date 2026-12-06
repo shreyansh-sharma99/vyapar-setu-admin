@@ -5,9 +5,9 @@ import { ArrowLeft, Save, Send } from 'lucide-react';
 import { decryptData } from '@/utility/crypto';
 import {
   Button, Checkbox, DocumentLayout, Field, FormGrid, Input, Label, LINE_TD, LINE_TH, LineItemsTable, LineRow,
-  PartyCard, Section, Select, Spinner, Textarea, TotalsPanel, TotalsRow, TotalsToggle, useShortcuts,
+  PartyCard, Section, Spinner, Textarea, TotalsPanel, TotalsRow, TotalsToggle, useShortcuts,
 } from '@/components/ui';
-import { getSalesInvoices } from '../salesInvoices/services/salesInvoiceSlice';
+import InvoicePicker from '../components/InvoicePicker';
 import { getSalesInvoiceByIdApi } from '../salesInvoices/services/salesInvoiceService';
 import {
   createCreditNote,
@@ -16,6 +16,9 @@ import {
   clearCurrentCreditNote,
   resetCreditNoteStatus,
 } from './services/creditNoteSlice';
+
+/** Units still open on an invoice line (after approved returns + issued credit notes). */
+const leftOn = (invItem) => (invItem.remainingQty ?? invItem.qty);
 
 const inr = (n) => '₹ ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -40,7 +43,6 @@ export default function CreateCreditNote() {
   const isEditMode = !!id;
 
   const { currentCreditNote, loading: creditLoading, success, error } = useSelector((s) => s.creditNote);
-  const { invoices, loading: invoicesLoading } = useSelector((s) => s.salesInvoice);
 
   // ─── Local State ─────────────────────────────────────────────────────────────
   const [selectedInvoiceId, setSelectedInvoiceId] = useState('');
@@ -57,7 +59,6 @@ export default function CreateCreditNote() {
 
   // ─── Load Initial Dependencies ──────────────────────────────────────────────
   useEffect(() => {
-    dispatch(getSalesInvoices({ limit: 1000 }));
     dispatch(resetCreditNoteStatus());
     if (isEditMode) {
       dispatch(getCreditNoteById(id));
@@ -123,14 +124,14 @@ export default function CreateCreditNote() {
               rate: retItem.rate,
               discountPercent: retItem.discountPercent,
               taxPercent: retItem.taxPercent,
-              maxQty: match ? match.qty : retItem.qty, // Fallback to returned qty if match not found
+              maxQty: match ? leftOn(match) : retItem.qty, // Fallback to returned qty if match not found
               included: true,
             };
           });
           setLineItems(mapped);
         } else {
           // Creating mode: pre-fill items with qty 1 and included false by default
-          const mapped = (invoice.lineItems || []).map((invItem) => ({
+          const mapped = (invoice.lineItems || []).filter((invItem) => leftOn(invItem) > 0).map((invItem) => ({
             productId: invItem.productId?._id || invItem.productId || null,
             productName: invItem.productName,
             hsnCode: invItem.hsnCode,
@@ -138,7 +139,7 @@ export default function CreateCreditNote() {
             rate: invItem.rate,
             discountPercent: invItem.discountPercent,
             taxPercent: invItem.taxPercent,
-            maxQty: invItem.qty,
+            maxQty: leftOn(invItem),
             included: false,
           }));
           setLineItems(mapped);
@@ -231,18 +232,6 @@ export default function CreateCreditNote() {
     }
   };
 
-  // Settled/Unpaid invoices can have credit notes raised
-  const creditNotesInvoices = invoices.filter((inv) =>
-    ['unpaid', 'partially_paid', 'paid'].includes(inv.status)
-  );
-
-  const invoiceOptions = [
-    { value: '', label: 'Select Sales Invoice...' },
-    ...creditNotesInvoices.map((inv) => ({
-      value: inv._id,
-      label: `${inv.invoiceNumber} - ${inv.customerSnapshot?.name || 'Walk-in'} (₹${inv.totalAmount?.toFixed(2)})`
-    })),
-  ];
 
   useShortcuts({
     'mod+s': () => !creditLoading && selectedInvoiceId && handleSave('draft'),
@@ -335,12 +324,13 @@ export default function CreateCreditNote() {
               required
               error={isSubmitted && !selectedInvoiceId ? 'Invoice selection is required' : undefined}
             >
-              <Select
-                options={invoiceOptions}
+              {/* search as you type: unpaid / part-paid / paid bills */}
+              <InvoicePicker
+                purpose="credit"
                 value={selectedInvoiceId}
-                onChange={handleInvoiceChange}
+                selected={selectedInvoice}
+                onChange={(invoiceId) => handleInvoiceChange(invoiceId)}
                 disabled={isEditMode}
-                placeholder="Search/Select Invoice..."
                 invalid={isSubmitted && !selectedInvoiceId}
               />
             </Field>

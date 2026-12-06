@@ -256,6 +256,8 @@ const salesInvoiceSlice = createSlice({
         state.loading = false;
         state.invoices = action.payload.data || [];
         state.meta = action.payload.meta || initialState.meta;
+        // asked with withSummary=true: the status totals came with the list
+        if (Array.isArray(action.payload.summary)) state.summary = action.payload.summary;
       })
       .addCase(getSalesInvoices.rejected, (state, action) => {
         state.loading = false;

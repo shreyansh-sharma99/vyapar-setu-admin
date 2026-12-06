@@ -19,7 +19,14 @@ export default function Profit() {
   const [range, setRange] = useState(defaults);
   const [groupBy, setGroupBy] = useState('invoice');
   const [itemType, setItemType] = useState('');
-  const { data, loading, error } = useReportData(getProfitApi, { ...range, groupBy, ...(itemType ? { itemType } : {}) });
+  // one page of rows from the server (the cards above are totals over the whole period)
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [searchDraft, setSearchDraft] = useState('');
+  const [query, setQuery] = useState('');
+  const { data, loading, error } = useReportData(getProfitApi, {
+    ...range, groupBy, ...(itemType ? { itemType } : {}), page, limit: pageSize, ...(query ? { search: query } : {}),
+  });
   const totals = data?.totals || {};
   const rows = data?.rows || [];
 
@@ -59,14 +66,14 @@ export default function Profit() {
         description="Taxable sales minus the cost of the batches each line took, by invoice, product or day."
       />
 
-      <DateFilterBar idPrefix="profit" value={range} defaults={defaults} onApply={setRange}>
+      <DateFilterBar idPrefix="profit" value={range} defaults={defaults} onApply={(r) => { setRange(r); setPage(1); }}>
         <div className="flex flex-col">
           <Label>Group by</Label>
-          <Segmented aria-label="Group by" options={GROUPS} value={groupBy} onChange={setGroupBy} />
+          <Segmented aria-label="Group by" options={GROUPS} value={groupBy} onChange={(v) => { setGroupBy(v); setPage(1); }} />
         </div>
         <div className="flex flex-col">
           <Label>Type</Label>
-          <Segmented aria-label="Item type" options={[{ value: '', label: 'All' }, { value: 'goods', label: 'Goods' }, { value: 'service', label: 'Services' }]} value={itemType} onChange={setItemType} />
+          <Segmented aria-label="Item type" options={[{ value: '', label: 'All' }, { value: 'goods', label: 'Goods' }, { value: 'service', label: 'Services' }]} value={itemType} onChange={(v) => { setItemType(v); setPage(1); }} />
         </div>
       </DateFilterBar>
       <ReportError message={error} />
@@ -83,9 +90,22 @@ export default function Profit() {
         columns={columns}
         rows={rows}
         loading={loading}
-        search={{ placeholder: 'Search...' }}
+        search={{
+          value: searchDraft,
+          onChange: setSearchDraft,
+          onSubmit: (v) => { setQuery(String(v ?? searchDraft).trim()); setPage(1); },
+          onClear: () => { setQuery(''); setPage(1); },
+          placeholder: 'Search invoice, product or customer...',
+        }}
         empty={{ icon: TrendingUp, title: 'No billed lines with cost in this period.' }}
-        pageSizeOptions={[10, 20, 50, 100, 500]}
+        pagination={{
+          page: data?.page || page,
+          pageSize,
+          total: data?.total ?? rows.length,
+          onPageChange: setPage,
+          onPageSizeChange: (n) => { setPageSize(n); setPage(1); },
+          pageSizeOptions: [10, 20, 50, 100, 500],
+        }}
       />
     </div>
   );
